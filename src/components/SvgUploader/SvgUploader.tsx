@@ -9,6 +9,7 @@ import {
   sanitizeSvg,
   extractSvgColors,
   applyColorMappings,
+  parseSlotMapping,
   resolveColorMappings,
   svgToDataUrl,
 } from "../../features/artwork/svgUtils.js";
@@ -83,23 +84,21 @@ export default function SvgUploader({ artwork, palette, onArtworkChange }: SvgUp
     }
   };
 
-  // Mappings store either a palette slot name ('primary' | 'secondary' |
-  // 'tertiary') or a custom hex ('#rrggbb'); slot names are resolved to the
-  // current hex at render time so palette changes automatically update
-  // mapped artwork.
-  const setMapping = (originalColor: string, target: string) => {
-    const mappings = { ...artwork.colorMappings };
-    if (target) {
-      mappings[originalColor] = target;
-    } else {
-      delete mappings[originalColor];
-    }
-    onArtworkChange({ colorMappings: mappings });
-  };
-
+  // Mappings store either a palette slot name (optionally with an alpha
+  // modifier, e.g. "secondary/50%") or a custom hex ('#rrggbb'); slot names
+  // are resolved to the current hex at render time so palette changes
+  // automatically update mapped artwork.
   const setCustomMappingColor = (originalColor: string, hex: string) => {
     onArtworkChange({
       colorMappings: { ...artwork.colorMappings, [originalColor]: hex },
+    });
+  };
+
+  /** Store a slot mapping with an alpha modifier, e.g. "secondary/50%". */
+  const setSlotMapping = (originalColor: string, slot: string, alpha: number | null) => {
+    const value = alpha === null ? slot : `${slot}/${Math.round(alpha * 100)}%`;
+    onArtworkChange({
+      colorMappings: { ...artwork.colorMappings, [originalColor]: value },
     });
   };
 
@@ -231,41 +230,71 @@ export default function SvgUploader({ artwork, palette, onArtworkChange }: SvgUp
           {detectedColors.map((color) => {
             const mapping = artwork.colorMappings?.[color] ?? "";
             const isCustom = mapping === "custom" || mapping.startsWith("#");
+            const slotMapping = isCustom ? null : parseSlotMapping(mapping);
+            const slotAlpha = slotMapping?.alpha ?? null;
             return (
-              <div className="field-row" key={color} style={{ alignItems: "center" }}>
-                <span
-                  style={{
-                    display: "inline-block",
-                    width: 22,
-                    height: 22,
-                    borderRadius: 4,
-                    background: color,
-                    border: "1px solid var(--border)",
-                    flexShrink: 0,
-                  }}
-                  aria-hidden="true"
-                />
-                <code style={{ fontSize: 11, flex: 1 }}>{color}</code>
-                <select
-                  value={isCustom ? "custom" : mapping}
-                  onChange={(e) => {
-                    if (e.target.value === "custom") {
-                      // Seed the custom colour with the original so the
-                      // picker starts from a sensible value.
-                      setCustomMappingColor(color, /^#[0-9a-fA-F]{6}$/.test(color) ? color : "#000000");
-                    } else {
-                      setMapping(color, e.target.value);
-                    }
-                  }}
-                  aria-label={`Map ${color} to`}
-                  style={{ maxWidth: 130 }}
-                >
-                  {MAPPING_TARGETS.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
+              <div className="field" key={color}>
+                <div className="field-row" style={{ alignItems: "center" }}>
+                  <span
+                    style={{
+                      display: "inline-block",
+                      width: 22,
+                      height: 22,
+                      borderRadius: 4,
+                      background: color,
+                      border: "1px solid var(--border)",
+                      flexShrink: 0,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <code style={{ fontSize: 11, flex: 1 }}>{color}</code>
+                  <select
+                    value={isCustom ? "custom" : slotMapping?.slot ?? mapping}
+                    onChange={(e) => {
+                      if (e.target.value === "custom") {
+                        // Seed the custom colour with the original so the
+                        // picker starts from a sensible value.
+                        setCustomMappingColor(color, /^#[0-9a-fA-F]{6}$/.test(color) ? color : "#000000");
+                      } else {
+                        setSlotMapping(color, e.target.value, null);
+                      }
+                    }}
+                    aria-label={`Map ${color} to`}
+                    style={{ maxWidth: 130 }}
+                  >
+                    {MAPPING_TARGETS.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {slotMapping && (
+                  <div className="field-row" style={{ alignItems: "center", marginTop: 4 }}>
+                    <label
+                      htmlFor={`alpha-${color}`}
+                      style={{ fontSize: 12, flexShrink: 0 }}
+                    >
+                      Opacity
+                    </label>
+                    <input
+                      id={`alpha-${color}`}
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="5"
+                      value={slotAlpha === null ? 100 : Math.round(slotAlpha * 100)}
+                      onChange={(e) =>
+                        setSlotMapping(color, slotMapping.slot, Number(e.target.value) / 100)
+                      }
+                      aria-label={`Opacity for ${color}`}
+                      style={{ flex: 1 }}
+                    />
+                    <span style={{ fontSize: 12, minWidth: 38, textAlign: "right" }}>
+                      {slotAlpha === null ? 100 : Math.round(slotAlpha * 100)}%
+                    </span>
+                  </div>
+                )}
               </div>
             );
           })}

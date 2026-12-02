@@ -115,17 +115,88 @@ export function extractSvgColors(svgString: string): string[] {
     .map(([color]) => color);
 }
 
+/** Palette slot names that can be used as a mapping target. */
+export type MappingSlot = "primary" | "secondary" | "tertiary";
+
+/** Matches "primary", "secondary/50%", "tertiary/0.25", … */
+const SLOT_ALPHA_PATTERN = /^(primary|secondary|tertiary)(?:\/(.+))?$/;
+
 /**
- * Resolve stored colour mappings to actual hex values.
+ * Parse a stored mapping value into a palette slot with an optional alpha.
+ * Accepted forms: "primary", "primary/50%", "primary/0.5". Returns null for
+ * custom hex values and anything that is not a slot mapping.
+ */
+export function parseSlotMapping(
+  value: string,
+): { slot: MappingSlot; alpha: number | null } | null {
+  const match = SLOT_ALPHA_PATTERN.exec(value.trim());
+  if (!match) return null;
+  const slot = match[1] as MappingSlot;
+  if (match[2] === undefined) return { slot, alpha: null };
+  const raw = match[2].trim();
+  const percent = /^([\d.]+)\s*%$/.exec(raw);
+  const number = /^([\d.]+)$/.exec(raw);
+  const alpha = percent
+    ? parseFloat(percent[1]) / 100
+    : number
+      ? parseFloat(number[1])
+      : NaN;
+  return Number.isFinite(alpha)
+    ? { slot, alpha: Math.min(1, Math.max(0, alpha)) }
+    : null;
+}
+
+/** Cached result of the alpha() feature detection. */
+let alphaFnSupported: boolean | null = null;
+
+/**
+ * Whether the browser supports the CSS alpha() relative-colour function
+ * (Chrome 152+, Firefox 155+, Safari 27+). Checked once and cached.
+ */
+function supportsAlphaFunction(): boolean {
+  if (alphaFnSupported === null) {
+    alphaFnSupported =
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("color", "alpha(from #000000 / 50%)");
+  }
+  return alphaFnSupported;
+}
+
+/**
+ * Build a CSS colour value that keeps `hex` but replaces its alpha.
+ *
+ * Prefers the CSS alpha() relative-colour function, e.g.
+ * "alpha(from #B64D48 / 50%)". On browsers without alpha() support the
+ * equivalent relative-colour syntax "rgb(from #B64D48 r g b / 0.5)" is
+ * emitted instead — same result, wider support.
+ *
+ * @param hex - origin colour as #rrggbb
+ * @param alpha - opacity between 0 and 1
+ * @returns CSS colour value usable in fill/stroke
+ */
+export function withAlpha(hex: string, alpha: number): string {
+  const clamped = Math.min(1, Math.max(0, alpha));
+  if (supportsAlphaFunction()) {
+    return `alpha(from ${hex} / ${Math.round(clamped * 100)}%)`;
+  }
+  return `rgb(from ${hex} r g b / ${clamped})`;
+}
+
+/**
+ * Resolve stored colour mappings to actual CSS colour values.
  *
  * A mapping value is either a palette slot name ("primary", "secondary",
- * "tertiary") or a custom hex colour ("#rrggbb"). Slot names are resolved
- * against the current palette so palette edits propagate to mapped artwork;
- * unknown slots or empty palette entries are dropped.
+ * "tertiary"), a slot name with an alpha modifier ("primary/50%"), or a
+ * custom hex colour ("#rrggbb"). Slot names are resolved against the current
+ * palette so palette edits propagate to mapped artwork; an alpha modifier is
+ * applied with the CSS relative-colour function alpha() (or the equivalent
+ * rgb(from …) syntax), e.g. "alpha(from #B64D48 / 50%)", so the colour keeps
+ * tracking the palette. Unknown slots or empty palette entries are dropped.
  *
- * @param mappings - original colour -> slot name or custom hex
+ * @param mappings - original colour -> slot name, slot/alpha, or custom hex
  * @param palette - current palette providing the slot hex values
- * @returns original colour -> replacement hex, ready for applyColorMappings
+ * @returns original colour -> replacement CSS colour, ready for applyColorMappings
  */
 export function resolveColorMappings(
   mappings: Record<string, string> | undefined,
@@ -136,10 +207,18 @@ export function resolveColorMappings(
     if (!value) continue;
     if (value.startsWith("#")) {
       resolved[original] = value;
-    } else if (value === "primary" || value === "secondary" || value === "tertiary") {
-      const hex = palette[value];
-      if (hex) resolved[original] = hex;
+      continue;
     }
+    const slotMapping = parseSlotMapping(value);
+    if (!slotMapping) continue;
+    const hex = palette[slotMapping.slot];
+    if (!hex) continue;
+    // Full opacity keeps the plain hex; lower alpha uses a CSS relative
+    // colour value so the colour keeps tracking the palette slot.
+    resolved[original] =
+      slotMapping.alpha === null || slotMapping.alpha >= 1
+        ? hex
+        : withAlpha(hex, slotMapping.alpha);
   }
   return resolved;
 }

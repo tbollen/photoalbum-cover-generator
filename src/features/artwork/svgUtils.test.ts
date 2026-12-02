@@ -11,7 +11,9 @@ import {
   sanitizeSvg,
   extractSvgColors,
   applyColorMappings,
+  parseSlotMapping,
   resolveColorMappings,
+  withAlpha,
   svgToDataUrl,
 } from "./svgUtils.js";
 
@@ -60,12 +62,57 @@ describe("extractSvgColors", () => {
   });
 });
 
+describe("parseSlotMapping", () => {
+  it("parses plain slot names", () => {
+    expect(parseSlotMapping("primary")).toEqual({ slot: "primary", alpha: null });
+    expect(parseSlotMapping("tertiary")).toEqual({ slot: "tertiary", alpha: null });
+  });
+
+  it("parses percentage and number alpha modifiers", () => {
+    expect(parseSlotMapping("secondary/50%")).toEqual({ slot: "secondary", alpha: 0.5 });
+    expect(parseSlotMapping("secondary/0.25")).toEqual({ slot: "secondary", alpha: 0.25 });
+  });
+
+  it("clamps alpha into 0..1", () => {
+    expect(parseSlotMapping("primary/150%")?.alpha).toBe(1);
+    expect(parseSlotMapping("primary/-10%")).toBeNull();
+  });
+
+  it("returns null for custom hex and junk", () => {
+    expect(parseSlotMapping("#ffcc00")).toBeNull();
+    expect(parseSlotMapping("bogus")).toBeNull();
+    expect(parseSlotMapping("")).toBeNull();
+  });
+});
+
 describe("resolveColorMappings", () => {
   const palette = { primary: "#112233", secondary: "#445566", tertiary: "#778899" };
 
   it("resolves slot names to palette hex values", () => {
     const resolved = resolveColorMappings({ "#aa0000": "secondary" }, palette);
     expect(resolved).toEqual({ "#aa0000": "#445566" });
+  });
+
+  it("resolves slot mappings with alpha via a CSS relative-colour function", () => {
+    const resolved = resolveColorMappings({ "#aa0000": "secondary/50%" }, palette);
+    // alpha() when supported, rgb(from …) fallback otherwise.
+    expect(resolved).toEqual({
+      "#aa0000": expect.stringMatching(
+        /^(alpha\(from #445566 \/ 50%\)|rgb\(from #445566 r g b \/ 0\.5\))$/,
+      ),
+    });
+  });
+
+  it("keeps plain hex for full-opacity slot mappings", () => {
+    const resolved = resolveColorMappings({ "#aa0000": "secondary/100%" }, palette);
+    expect(resolved).toEqual({ "#aa0000": "#445566" });
+  });
+
+  it("withAlpha prefers alpha() and falls back to rgb(from …) syntax", () => {
+    // alpha() branch (feature-detected; in jsdom CSS.supports may be absent,
+    // in which case the rgb(from …) fallback is used).
+    const value = withAlpha("#445566", 0.5);
+    expect(value).toMatch(/^(alpha\(from #445566 \/ 50%\)|rgb\(from #445566 r g b \/ 0\.5\))$/);
   });
 
   it("passes custom hex values through unchanged", () => {

@@ -82,9 +82,11 @@ are removed), and shown in a preview.
 Detected colours are listed with a dropdown to map each one to **Primary**,
 **Secondary**, **Tertiary**, or **Custom**. Mapped colours follow the
 palette: if you later change the primary colour, mapped artwork updates too.
-Choose **Custom** to pick any colour with the hex field and colour picker —
-custom colours stay fixed when the palette changes. Use **Reset to original
-colours** to clear all mappings.
+Palette-slot mappings show an **Opacity** slider (100%–0% in 5% steps) that
+renders the palette colour semi-transparently — the colour still tracks the
+palette, only its opacity changes. Choose **Custom** to pick any colour with
+the hex field and colour picker — custom colours stay fixed when the palette
+changes. Use **Reset to original colours** to clear all mappings.
 
 Use the **Scale** field to resize the artwork and the **Anchor point**
 dropdown to choose which point of the artwork stays fixed when it is scaled

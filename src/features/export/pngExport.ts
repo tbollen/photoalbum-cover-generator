@@ -9,7 +9,7 @@
 import { exportPixelDimensions, isLargeExport } from "../project/dimensions.js";
 import { svgToDataUrl, getSvgNaturalSize, applyColorMappings } from "../artwork/svgUtils.js";
 import { wrapText } from "../typography/textWrap.js";
-import { resolveLayout, type AnchorPoint, type Project } from "../project/projectSchema.js";
+import { resolveLayout, resolveTextStyles, type AnchorPoint, type Project } from "../project/projectSchema.js";
 
 /** Fraction of the artwork box the SVG is scaled into (matches preview). */
 const ARTWORK_BOX_FRACTION = 0.8;
@@ -164,6 +164,9 @@ function drawText(
 ): void {
   const typo = project.typography;
   const layout = resolveLayout(project);
+  const styles = resolveTextStyles(typo);
+  const titleStyle = styles.title;
+  const subtitleStyle = styles.subtitle;
   const padding = project.document.paddingMm * pxPerMm;
   const titleSizePx = layout.title.size * pxPerMm;
   const subtitleSizePx = layout.subtitle.size * pxPerMm;
@@ -171,22 +174,22 @@ function drawText(
   const maxTextWidth = Math.max(trimW - padding * 2, 10);
 
   ctx.textBaseline = "middle";
-  ctx.fillStyle = typo.color;
+  ctx.fillStyle = titleStyle.color;
 
   const anchorX =
-    typo.alignment === "left"
+    titleStyle.alignment === "left"
       ? offsetX + padding
-      : typo.alignment === "right"
+      : titleStyle.alignment === "right"
         ? offsetX + trimW - padding
         : offsetX + layout.title.x * trimW;
-  ctx.textAlign = typo.alignment === "left" ? "left" : typo.alignment === "right" ? "right" : "center";
+  ctx.textAlign = titleStyle.alignment === "left" ? "left" : titleStyle.alignment === "right" ? "right" : "center";
 
   // Title block: vertically centred on the layout title position.
-  const titleLines = wrapText(typo.title, maxTextWidth / titleSizePx, typo.fontFamily, layout.title.weight);
+  const titleLines = wrapText(typo.title, maxTextWidth / titleSizePx, titleStyle.fontFamily, layout.title.weight);
   const titleLineHeight = titleSizePx * lineHeight;
   const titleBlockTop = offsetY + layout.title.y * trimH - (titleLines.length * titleLineHeight) / 2;
 
-  ctx.font = `${layout.title.weight} ${titleSizePx}px ${typo.fontFamily}`;
+  ctx.font = `${layout.title.weight} ${titleSizePx}px ${titleStyle.fontFamily}`;
   let y = titleBlockTop + titleLineHeight / 2;
   for (const line of titleLines) {
     ctx.fillText(line, anchorX, y);
@@ -199,16 +202,25 @@ function drawText(
     const subtitleLines = wrapText(
       typo.subtitle,
       maxTextWidth / subtitleSizePx,
-      typo.fontFamily,
+      subtitleStyle.fontFamily,
       subtitleWeight,
     );
     const subtitleLineHeight = subtitleSizePx * lineHeight;
     const subtitleBlockTop = offsetY + layout.subtitle.y * trimH - (subtitleLines.length * subtitleLineHeight) / 2;
 
-    ctx.font = `${subtitleWeight} ${subtitleSizePx}px ${typo.fontFamily}`;
+    const subtitleAnchorX =
+      subtitleStyle.alignment === "left"
+        ? offsetX + padding
+        : subtitleStyle.alignment === "right"
+          ? offsetX + trimW - padding
+          : offsetX + layout.subtitle.x * trimW;
+
+    ctx.fillStyle = subtitleStyle.color;
+    ctx.textAlign = subtitleStyle.alignment === "left" ? "left" : subtitleStyle.alignment === "right" ? "right" : "center";
+    ctx.font = `${subtitleWeight} ${subtitleSizePx}px ${subtitleStyle.fontFamily}`;
     y = subtitleBlockTop + subtitleLineHeight / 2;
     for (const line of subtitleLines) {
-      ctx.fillText(line, anchorX, y);
+      ctx.fillText(line, subtitleAnchorX, y);
       y += subtitleLineHeight;
     }
   }

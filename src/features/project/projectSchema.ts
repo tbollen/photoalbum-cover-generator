@@ -100,6 +100,10 @@ export interface Typography {
   fontWeight: number;
   alignment: TextAlignment;
   color: string;
+  /** Per-text overrides; undefined falls back to the title's value. */
+  subtitleFontFamily?: string;
+  subtitleAlignment?: TextAlignment;
+  subtitleColor?: string;
 }
 
 export interface Layout {
@@ -286,6 +290,26 @@ export function serializeProject(project: Project): Project {
   const copy = structuredClone(project);
   copy.project.updatedAt = new Date().toISOString();
   return copy;
+}
+
+/**
+ * Effective per-text styles: the subtitle falls back to the title's font,
+ * alignment, and colour when no per-text override is set. Size and weight
+ * come from the layout (preset + overrides) and are resolved separately.
+ */
+export function resolveTextStyles(typography: Typography) {
+  return {
+    title: {
+      fontFamily: typography.fontFamily,
+      alignment: typography.alignment,
+      color: typography.color,
+    },
+    subtitle: {
+      fontFamily: typography.subtitleFontFamily ?? typography.fontFamily,
+      alignment: typography.subtitleAlignment ?? typography.alignment,
+      color: typography.subtitleColor ?? typography.color,
+    },
+  };
 }
 
 /** Resolve the effective layout values: preset values with overrides applied. */

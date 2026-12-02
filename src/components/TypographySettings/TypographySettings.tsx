@@ -1,19 +1,14 @@
 /**
- * Typography settings: title, subtitle, font family, weight, alignment,
- * and text colour. Font size is controlled from the Layout panel (per-text
- * placement), so this panel covers content and styling only.
+ * Typography settings: title and subtitle text plus per-text styling
+ * (font family, alignment, colour). Both blocks use the shared
+ * TextStyleControls component; the subtitle can inherit the title's font
+ * and colour. Font size and weight are controlled from the Layout panel
+ * (per-text placement), so this panel covers content and styling only.
  */
 
 import { suggestReadableTextColor, contrastRatio } from "../../features/colors/colorUtils.js";
 import type { Typography } from "../../features/project/projectSchema.js";
-
-const FONT_FAMILIES = [
-  { value: "Georgia, serif", label: "Georgia (serif)" },
-  { value: '"Times New Roman", Times, serif', label: "Times New Roman (serif)" },
-  { value: "Arial, Helvetica, sans-serif", label: "Arial (sans-serif)" },
-  { value: '"Trebuchet MS", sans-serif', label: "Trebuchet MS (sans-serif)" },
-  { value: '"Courier New", monospace', label: "Courier New (monospace)" },
-];
+import TextStyleControls from "./TextStyleControls.js";
 
 interface TypographySettingsProps {
   typography: Typography;
@@ -30,6 +25,11 @@ export default function TypographySettings({
   const ratio = contrastRatio(typography.color, background);
   const suggestion = suggestReadableTextColor(background);
 
+  const subtitleFontFamily = typography.subtitleFontFamily ?? typography.fontFamily;
+  const subtitleAlignment = typography.subtitleAlignment ?? typography.alignment;
+  const subtitleColor = typography.subtitleColor ?? typography.color;
+  const subtitleRatio = contrastRatio(subtitleColor, background);
+
   return (
     <div>
       <div className="field">
@@ -43,6 +43,17 @@ export default function TypographySettings({
         <p className="hint">Long titles wrap automatically inside the padding.</p>
       </div>
 
+      <h3 className="sub-heading">Title style</h3>
+      <TextStyleControls
+        idPrefix="title"
+        fontFamily={typography.fontFamily}
+        alignment={typography.alignment}
+        color={typography.color}
+        onFontFamilyChange={(fontFamily) => update({ fontFamily })}
+        onAlignmentChange={(alignment) => update({ alignment })}
+        onColorChange={(color) => update({ color })}
+      />
+
       <div className="field">
         <label htmlFor="subtitle-input">Subtitle (optional)</label>
         <input
@@ -53,51 +64,31 @@ export default function TypographySettings({
         />
       </div>
 
-      <div className="field-row">
-        <div className="field">
-          <label htmlFor="font-family">Font</label>
-          <select
-            id="font-family"
-            value={typography.fontFamily}
-            onChange={(e) => update({ fontFamily: e.target.value })}
-          >
-            {FONT_FAMILIES.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="text-align">Alignment</label>
-          <select
-            id="text-align"
-            value={typography.alignment}
-            onChange={(e) => update({ alignment: e.target.value as Typography["alignment"] })}
-          >
-            <option value="left">Left</option>
-            <option value="center">Center</option>
-            <option value="right">Right</option>
-          </select>
-        </div>
-      </div>
+      <h3 className="sub-heading">Subtitle style</h3>
+      <TextStyleControls
+        idPrefix="subtitle"
+        fontFamily={subtitleFontFamily}
+        alignment={subtitleAlignment}
+        color={subtitleColor}
+        inheritFromTitle
+        onFontFamilyChange={(value) =>
+          update({ subtitleFontFamily: value === "" ? undefined : value })
+        }
+        onAlignmentChange={(alignment) => update({ subtitleAlignment: alignment })}
+        onColorChange={(color) => update({ subtitleColor: color })}
+      />
+      <p className="hint">
+        Size and weight for both texts are set in the Layout panel. The
+        subtitle uses the title's font and colour unless changed here.
+      </p>
 
-      <div className="field">
-        <label htmlFor="text-color">Text colour</label>
-        <input
-          id="text-color"
-          type="color"
-          value={typography.color}
-          onChange={(e) => update({ color: e.target.value })}
-        />
-      </div>
-
-      {ratio !== null && ratio < 3 && (
+      {(ratio !== null && ratio < 3) || (subtitleRatio !== null && subtitleRatio < 3) ? (
         <p className="error-text" role="status">
-          Low contrast ({ratio.toFixed(1)}:1) against the background. Suggested
-          readable colour: <code>{suggestion}</code>
+          Low contrast ({Math.min(ratio ?? 99, subtitleRatio ?? 99).toFixed(1)}:1) against
+          the background. Suggested readable colour: <code>{suggestion}</code>
         </p>
-      )}
+      ) : null}
     </div>
   );
 }
+

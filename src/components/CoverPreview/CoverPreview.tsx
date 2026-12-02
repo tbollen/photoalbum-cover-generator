@@ -15,7 +15,7 @@ import {
   applyColorMappings,
 } from "../../features/artwork/svgUtils.js";
 import { wrapText } from "../../features/typography/textWrap.js";
-import { resolveLayout, type Project } from "../../features/project/projectSchema.js";
+import { resolveLayout, resolveTextStyles, type Project } from "../../features/project/projectSchema.js";
 
 interface CoverPreviewProps {
   project: Project;
@@ -70,17 +70,20 @@ export default function CoverPreview({ project, guides, zoom }: CoverPreviewProp
       ),
     [typography.title, typography.fontFamily, maxTextWidth, layout.title, scale],
   );
+  const textStyles = resolveTextStyles(typography);
+  const { title: titleStyle, subtitle: subtitleStyle } = textStyles;
+
   const subtitleLines = useMemo(
     () =>
       typography.subtitle
         ? wrapText(
             typography.subtitle,
             maxTextWidth / (layout.subtitle.size * scale),
-            typography.fontFamily,
+            subtitleStyle.fontFamily,
             layout.subtitle.weight,
           )
         : [],
-    [typography.subtitle, typography.fontFamily, maxTextWidth, layout.subtitle, scale],
+    [typography.subtitle, subtitleStyle.fontFamily, maxTextWidth, layout.subtitle, scale],
   );
 
   const titleSize = layout.title.size * scale;
@@ -93,15 +96,28 @@ export default function CoverPreview({ project, guides, zoom }: CoverPreviewProp
     layout.subtitle.y * trimH - (subtitleLines.length * subtitleLineHeight) / 2;
 
   const anchorX =
-    typography.alignment === "left"
+    titleStyle.alignment === "left"
       ? bleed + padding
-      : typography.alignment === "right"
+      : titleStyle.alignment === "right"
         ? bleed + trimW - padding
         : bleed + layout.title.x * trimW;
   const textAnchor =
-    typography.alignment === "left"
+    titleStyle.alignment === "left"
       ? "start"
-      : typography.alignment === "right"
+      : titleStyle.alignment === "right"
+        ? "end"
+        : "middle";
+
+  const subtitleAnchorX =
+    subtitleStyle.alignment === "left"
+      ? bleed + padding
+      : subtitleStyle.alignment === "right"
+        ? bleed + trimW - padding
+        : bleed + layout.subtitle.x * trimW;
+  const subtitleTextAnchor =
+    subtitleStyle.alignment === "left"
+      ? "start"
+      : subtitleStyle.alignment === "right"
         ? "end"
         : "middle";
 
@@ -136,10 +152,10 @@ export default function CoverPreview({ project, guides, zoom }: CoverPreviewProp
           key={`title-${i}`}
           x={anchorX}
           y={bleed + titleBlockTop + i * titleLineHeight + titleLineHeight / 2}
-          fontFamily={typography.fontFamily}
+          fontFamily={titleStyle.fontFamily}
           fontSize={titleSize}
           fontWeight={layout.title.weight}
-          fill={typography.color}
+          fill={titleStyle.color}
           textAnchor={textAnchor}
           dominantBaseline="middle"
         >
@@ -151,13 +167,13 @@ export default function CoverPreview({ project, guides, zoom }: CoverPreviewProp
       {subtitleLines.map((line, i) => (
         <text
           key={`subtitle-${i}`}
-          x={anchorX}
+          x={subtitleAnchorX}
           y={bleed + subtitleBlockTop + i * subtitleLineHeight + subtitleLineHeight / 2}
-          fontFamily={typography.fontFamily}
+          fontFamily={subtitleStyle.fontFamily}
           fontSize={subtitleSize}
           fontWeight={layout.subtitle.weight}
-          fill={typography.color}
-          textAnchor={textAnchor}
+          fill={subtitleStyle.color}
+          textAnchor={subtitleTextAnchor}
           dominantBaseline="middle"
         >
           {line}

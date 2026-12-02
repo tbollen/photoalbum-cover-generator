@@ -31,6 +31,12 @@ export default function TypographySettings({
   const subtitleStyle = styles.subtitle;
   const suggestion = suggestReadableTextColor(background);
 
+  const titleAlpha = typography.titleColourAlpha;
+  const subtitleAlpha =
+    typography.subtitleColourAlpha !== undefined
+      ? typography.subtitleColourAlpha
+      : titleAlpha;
+
   const titleRatio = contrastRatio(titleStyle.color, background);
   const subtitleRatio = contrastRatio(subtitleStyle.color, background);
 
@@ -55,6 +61,7 @@ export default function TypographySettings({
         decorations={titleStyle.decorations}
         colourSource={titleStyle.colourSource}
         color={titleStyle.color}
+        colourAlpha={titleAlpha}
         palette={palette}
         googleFonts={typography.googleFonts}
         onFontFamilyChange={(fontFamily) => update({ fontFamily })}
@@ -76,6 +83,7 @@ export default function TypographySettings({
           })
         }
         onCustomColorChange={(color) => update({ color, titleColourSource: "custom" })}
+        onColourAlphaChange={(alpha) => update({ titleColourAlpha: alpha })}
       />
 
       <div className="field">
@@ -96,6 +104,7 @@ export default function TypographySettings({
         decorations={subtitleStyle.decorations}
         colourSource={subtitleStyle.colourSource}
         color={subtitleStyle.color}
+        colourAlpha={subtitleAlpha}
         palette={palette}
         googleFonts={typography.googleFonts}
         inheritFromTitle
@@ -113,6 +122,7 @@ export default function TypographySettings({
           })
         }
         onCustomColorChange={(color) => update({ subtitleColor: color, subtitleColourSource: "custom" })}
+        onColourAlphaChange={(alpha) => update({ subtitleColourAlpha: alpha })}
       />
       <p className="hint">
         Size for both texts is set in the Layout panel. The subtitle uses the

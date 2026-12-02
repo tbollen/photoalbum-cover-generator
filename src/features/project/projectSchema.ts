@@ -6,7 +6,7 @@
  * fields are preserved but not interpreted.
  */
 
-import { normalizeHex } from "../colors/colorUtils.js";
+import { normalizeHex, withAlpha } from "../colors/colorUtils.js";
 import { isValidHarmonyMode } from "../colors/harmony.js";
 import { UNITS, type Unit } from "./dimensions.js";
 import { getLayoutPreset, LAYOUT_PRESETS } from "../layout/presets.js";
@@ -123,8 +123,19 @@ export interface Typography {
   titleDecorations?: Partial<TextDecorations>;
   /** Where the title colour comes from: a palette slot or a custom hex. */
   titleColourSource?: TextColourSource;
+  /**
+   * Title colour opacity (0–1); undefined or 1 means fully opaque. Applied
+   * with the CSS alpha() relative-colour function at render time so the
+   * colour keeps tracking its source (palette slot or custom hex).
+   */
+  titleColourAlpha?: number;
   /** Where the subtitle colour comes from; undefined inherits the title's. */
   subtitleColourSource?: TextColourSource;
+  /**
+   * Subtitle colour opacity (0–1); undefined inherits the title's value.
+   * Applied like titleColourAlpha.
+   */
+  subtitleColourAlpha?: number;
   /**
    * Google Fonts used by this project: family name -> css2 URL to load.
    * Font family strings in fontFamily/subtitleFontFamily may reference
@@ -350,24 +361,37 @@ export function resolveTextStyles(typography: Typography, palette?: Palette) {
 
   const titleColorSource = typography.titleColourSource ?? "custom";
   const subtitleColorSource = typography.subtitleColourSource ?? titleColorSource;
+  const titleAlpha = typography.titleColourAlpha;
+  // The subtitle inherits the title's opacity unless it sets its own.
+  const subtitleAlpha =
+    typography.subtitleColourAlpha !== undefined
+      ? typography.subtitleColourAlpha
+      : titleAlpha;
 
   const fromSource = (source: TextColourSource, fallback: string): string => {
     if (palette && source !== "custom") return palette[source] || fallback;
     return fallback;
   };
 
+  /** Apply the per-text opacity to a resolved hex colour. */
+  const applyAlpha = (hex: string, alpha: number | undefined): string =>
+    alpha !== undefined && alpha < 1 ? withAlpha(hex, alpha) : hex;
+
   return {
     title: {
       fontFamily: typography.fontFamily,
       alignment: typography.alignment,
-      color: fromSource(titleColorSource, typography.color),
+      color: applyAlpha(fromSource(titleColorSource, typography.color), titleAlpha),
       colourSource: titleColorSource,
       decorations: titleDecorations,
     },
     subtitle: {
       fontFamily: typography.subtitleFontFamily ?? typography.fontFamily,
       alignment: typography.subtitleAlignment ?? typography.alignment,
-      color: fromSource(subtitleColorSource, typography.subtitleColor ?? typography.color),
+      color: applyAlpha(
+        fromSource(subtitleColorSource, typography.subtitleColor ?? typography.color),
+        subtitleAlpha,
+      ),
       colourSource: subtitleColorSource,
       decorations: subtitleDecorations,
     },

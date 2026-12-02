@@ -162,6 +162,44 @@ export function suggestReadableTextColor(background: string): string {
   return lightRatio >= darkRatio ? light : dark;
 }
 
+/** Cached result of the alpha() feature detection. */
+let alphaFnSupported: boolean | null = null;
+
+/**
+ * Whether the browser supports the CSS alpha() relative-colour function
+ * (Chrome 152+, Firefox 155+, Safari 27+). Checked once and cached.
+ */
+function supportsAlphaFunction(): boolean {
+  if (alphaFnSupported === null) {
+    alphaFnSupported =
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("color", "alpha(from #000000 / 50%)");
+  }
+  return alphaFnSupported;
+}
+
+/**
+ * Build a CSS colour value that keeps `hex` but replaces its alpha.
+ *
+ * Prefers the CSS alpha() relative-colour function, e.g.
+ * "alpha(from #B64D48 / 50%)". On browsers without alpha() support the
+ * equivalent relative-colour syntax "rgb(from #B64D48 r g b / 0.5)" is
+ * emitted instead — same result, wider support. Both forms work in SVG
+ * fill/stroke attributes and as canvas fillStyle.
+ *
+ * @param hex - origin colour as #rrggbb
+ * @param alpha - opacity between 0 and 1
+ * @returns CSS colour value usable in fill/stroke/fillStyle
+ */
+export function withAlpha(hex: string, alpha: number): string {
+  const clamped = Math.min(1, Math.max(0, alpha));
+  if (supportsAlphaFunction()) {
+    return `alpha(from ${hex} / ${Math.round(clamped * 100)}%)`;
+  }
+  return `rgb(from ${hex} r g b / ${clamped})`;
+}
+
 /** True when text/background contrast meets the 3:1 large-text threshold. */
 export function isTextReadable(text: string, background: string): boolean {
   const ratio = contrastRatio(text, background);

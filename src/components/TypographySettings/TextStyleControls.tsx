@@ -58,6 +58,8 @@ interface TextStyleControlsProps {
   decorations: TextDecorations;
   colourSource: TextColourSource;
   color: string;
+  /** Colour opacity (0–1); undefined means fully opaque. */
+  colourAlpha?: number;
   palette: Palette;
   /** Google fonts added to the project: family name -> css2 URL. */
   googleFonts?: Record<string, string>;
@@ -68,6 +70,8 @@ interface TextStyleControlsProps {
   onDecorationsChange: (patch: Partial<TextDecorations>) => void;
   onColourSourceChange: (source: TextColourSource) => void;
   onCustomColorChange: (hex: string) => void;
+  /** Called when the user changes the colour opacity slider. */
+  onColourAlphaChange?: (alpha: number | undefined) => void;
 }
 
 export default function TextStyleControls({
@@ -77,6 +81,7 @@ export default function TextStyleControls({
   decorations,
   colourSource,
   color,
+  colourAlpha,
   palette,
   googleFonts,
   inheritFromTitle = false,
@@ -85,6 +90,7 @@ export default function TextStyleControls({
   onDecorationsChange,
   onColourSourceChange,
   onCustomColorChange,
+  onColourAlphaChange,
 }: TextStyleControlsProps) {
   return (
     <>
@@ -190,9 +196,11 @@ export default function TextStyleControls({
         label="Colour"
         source={colourSource}
         color={color}
+        alpha={colourAlpha}
         palette={palette}
         onSourceChange={onColourSourceChange}
         onCustomColorChange={onCustomColorChange}
+        onAlphaChange={onColourAlphaChange}
       />
     </>
   );

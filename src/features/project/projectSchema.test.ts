@@ -5,6 +5,7 @@ import {
   serializeProject,
   applySchemaDefaults,
   resolveLayout,
+  resolveTextStyles,
   SCHEMA_VERSION,
   type Project,
 } from "./projectSchema.js";
@@ -193,5 +194,73 @@ describe("serializeProject", () => {
     project.artwork.svgSource = "<svg/>";
     const serialized = serializeProject(project);
     expect(serialized.artwork.svgSource).toBe("<svg/>");
+  });
+});
+
+describe("resolveTextStyles colour alpha", () => {
+  const palette = {
+    primary: "#285B50",
+    secondary: "#B64D48",
+    tertiary: "#D0A84D",
+    harmony: "triadic",
+    secondarySource: "generated" as const,
+    tertiarySource: "generated" as const,
+  };
+
+  it("keeps plain hex when no alpha is set", () => {
+    const styles = resolveTextStyles(
+      { title: "T", subtitle: "", fontFamily: "serif", fontSize: 32, fontWeight: 600, alignment: "center", color: "#FFFFFF", titleColourSource: "secondary" },
+      palette,
+    );
+    expect(styles.title.color).toBe("#B64D48");
+  });
+
+  it("applies alpha to a palette-slot colour", () => {
+    const styles = resolveTextStyles(
+      { title: "T", subtitle: "", fontFamily: "serif", fontSize: 32, fontWeight: 600, alignment: "center", color: "#FFFFFF", titleColourSource: "secondary", titleColourAlpha: 0.5 },
+      palette,
+    );
+    // alpha() when supported, rgb(from …) fallback otherwise.
+    expect(styles.title.color).toEqual(
+      expect.stringMatching(/^(alpha\(from #B64D48 \/ 50%\)|rgb\(from #B64D48 r g b \/ 0\.5\))$/),
+    );
+  });
+
+  it("applies alpha to a custom colour", () => {
+    const styles = resolveTextStyles(
+      { title: "T", subtitle: "", fontFamily: "serif", fontSize: 32, fontWeight: 600, alignment: "center", color: "#FFFFFF", titleColourSource: "custom", titleColourAlpha: 0.25 },
+      palette,
+    );
+    expect(styles.title.color).toEqual(
+      expect.stringMatching(/^(alpha\(from #FFFFFF \/ 25%\)|rgb\(from #FFFFFF r g b \/ 0\.25\))$/),
+    );
+  });
+
+  it("subtitle inherits the title alpha when it has none of its own", () => {
+    const styles = resolveTextStyles(
+      { title: "T", subtitle: "S", fontFamily: "serif", fontSize: 32, fontWeight: 600, alignment: "center", color: "#FFFFFF", titleColourSource: "secondary", titleColourAlpha: 0.5 },
+      palette,
+    );
+    expect(styles.subtitle.color).toEqual(
+      expect.stringMatching(/^(alpha\(from #B64D48 \/ 50%\)|rgb\(from #B64D48 r g b \/ 0\.5\))$/),
+    );
+  });
+
+  it("subtitle alpha overrides the title alpha", () => {
+    const styles = resolveTextStyles(
+      { title: "T", subtitle: "S", fontFamily: "serif", fontSize: 32, fontWeight: 600, alignment: "center", color: "#FFFFFF", titleColourSource: "secondary", titleColourAlpha: 0.5, subtitleColourSource: "tertiary", subtitleColourAlpha: 0.75 },
+      palette,
+    );
+    expect(styles.subtitle.color).toEqual(
+      expect.stringMatching(/^(alpha\(from #D0A84D \/ 75%\)|rgb\(from #D0A84D r g b \/ 0\.75\))$/),
+    );
+  });
+
+  it("alpha of 1 keeps the plain hex", () => {
+    const styles = resolveTextStyles(
+      { title: "T", subtitle: "", fontFamily: "serif", fontSize: 32, fontWeight: 600, alignment: "center", color: "#FFFFFF", titleColourSource: "secondary", titleColourAlpha: 1 },
+      palette,
+    );
+    expect(styles.title.color).toBe("#B64D48");
   });
 });

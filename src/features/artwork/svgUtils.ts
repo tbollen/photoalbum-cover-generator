@@ -13,6 +13,8 @@
  * This is the primary defence; attribute stripping is defence in depth.
  */
 
+import { withAlpha } from "../colors/colorUtils.js";
+
 /** Elements removed entirely during sanitisation. */
 const REMOVED_TAGS = [
   "script",
@@ -144,43 +146,6 @@ export function parseSlotMapping(
   return Number.isFinite(alpha)
     ? { slot, alpha: Math.min(1, Math.max(0, alpha)) }
     : null;
-}
-
-/** Cached result of the alpha() feature detection. */
-let alphaFnSupported: boolean | null = null;
-
-/**
- * Whether the browser supports the CSS alpha() relative-colour function
- * (Chrome 152+, Firefox 155+, Safari 27+). Checked once and cached.
- */
-function supportsAlphaFunction(): boolean {
-  if (alphaFnSupported === null) {
-    alphaFnSupported =
-      typeof CSS !== "undefined" &&
-      typeof CSS.supports === "function" &&
-      CSS.supports("color", "alpha(from #000000 / 50%)");
-  }
-  return alphaFnSupported;
-}
-
-/**
- * Build a CSS colour value that keeps `hex` but replaces its alpha.
- *
- * Prefers the CSS alpha() relative-colour function, e.g.
- * "alpha(from #B64D48 / 50%)". On browsers without alpha() support the
- * equivalent relative-colour syntax "rgb(from #B64D48 r g b / 0.5)" is
- * emitted instead — same result, wider support.
- *
- * @param hex - origin colour as #rrggbb
- * @param alpha - opacity between 0 and 1
- * @returns CSS colour value usable in fill/stroke
- */
-export function withAlpha(hex: string, alpha: number): string {
-  const clamped = Math.min(1, Math.max(0, alpha));
-  if (supportsAlphaFunction()) {
-    return `alpha(from ${hex} / ${Math.round(clamped * 100)}%)`;
-  }
-  return `rgb(from ${hex} r g b / ${clamped})`;
 }
 
 /**

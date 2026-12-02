@@ -13,9 +13,9 @@ import {
   applyColorMappings,
   parseSlotMapping,
   resolveColorMappings,
-  withAlpha,
   svgToDataUrl,
 } from "./svgUtils.js";
+import { withAlpha } from "../colors/colorUtils.js";
 
 const hasDom = typeof DOMParser !== "undefined";
 

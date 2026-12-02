@@ -97,9 +97,11 @@ or moved — nine positions from top left to bottom right, defaulting to
 
 Under **Typography**, set the **Title** and optional **Subtitle**, then
 choose a font family, weight, size (in millimetres), alignment, and text
-colour. A contrast warning appears if the text is hard to read against the
-background. Long titles wrap automatically inside the cover padding instead
-of running off the cover.
+colour. Each text's colour has an **Opacity** slider (0–100%) that works
+with both palette colours and custom colours — the colour keeps following
+its source while becoming transparent. A contrast warning appears if the
+text is hard to read against the background. Long titles wrap automatically
+inside the cover padding instead of running off the cover.
 
 ## Use the live preview
 

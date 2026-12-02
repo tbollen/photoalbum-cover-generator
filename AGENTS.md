@@ -29,14 +29,18 @@ typography are **not** implemented.
 
 - React + Vite static application. No backend, database, authentication
   service, or external upload service.
+- The codebase is TypeScript (`.ts`/`.tsx`); imports of local modules use
+  `.js` extensions that resolve to the compiled `.ts` sources. Do not add
+  new `.js`/`.jsx` files.
 - Keep colour calculations, SVG processing, project persistence, and export
   logic separate from UI components:
   - `src/features/colors/` — colour parsing, contrast, harmony generation
   - `src/features/artwork/` — SVG sanitisation, colour extraction/mapping
   - `src/features/project/` — dimensions, units, project schema
-  - `src/features/layout/` — layout presets
+  - `src/features/layout/` — album sizes, layout presets
   - `src/features/export/` — PNG export pipeline
-  - `src/components/` — presentation components
+  - `src/components/` — presentation components (settings groups are
+    collapsible `Accordion` sections, collapsed by default)
 - Use millimetres as the canonical physical measurement unit; convert from
   the user's unit only at input time.
 - Keep project data versioned and portable (`schemaVersion`).
@@ -47,7 +51,7 @@ typography are **not** implemented.
 - Process user files locally in the browser.
 - Treat uploaded SVGs and project JSON as untrusted input.
 - Never execute uploaded SVG scripts or event handlers; sanitise before use
-  (see `src/features/artwork/svgUtils.js`) and render via data URLs.
+  (see `src/features/artwork/svgUtils.ts`) and render via data URLs.
 - Do not add telemetry, analytics, or external data transmission.
 - Do not add secrets to the frontend or repository.
 

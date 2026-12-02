@@ -28,10 +28,12 @@ export const HARMONY_MODES = [
   "tetradic",
   "square",
   "shades",
-];
+] as const;
+
+export type HarmonyMode = (typeof HARMONY_MODES)[number];
 
 /** Hue offsets (degrees) from the primary hue for secondary and tertiary. */
-const HUE_OFFSETS = {
+const HUE_OFFSETS: Record<HarmonyMode, [number, number]> = {
   monochromatic: [0, 0],
   analogous: [-30, 30],
   complementary: [180, 180],
@@ -47,7 +49,7 @@ const HUE_OFFSETS = {
  * points added to (or subtracted from) the primary colour's s/l, clamped to
  * a usable range so generated colours stay visible against the background.
  */
-const SL_ADJUSTMENTS = {
+const SL_ADJUSTMENTS: Record<HarmonyMode, { s: [number, number]; l: [number, number] }> = {
   monochromatic: { s: [0, 0], l: [-18, 18] },
   analogous: { s: [0, 0], l: [-10, 10] },
   complementary: { s: [0, 0], l: [0, -12] },
@@ -62,28 +64,32 @@ const SL_ADJUSTMENTS = {
  * Rotate a hue with wraparound at 0°/360°.
  * e.g. rotateHue(350, 30) === 20 and rotateHue(10, -30) === 340.
  */
-export function rotateHue(hue, degrees) {
+export function rotateHue(hue: number, degrees: number): number {
   return (((hue + degrees) % 360) + 360) % 360;
 }
 
 /**
  * Generate secondary and tertiary colours for a harmony mode.
  *
- * @param {string} primaryHex - anchor colour, e.g. "#285B50"
- * @param {string} mode - one of HARMONY_MODES
- * @param {number} [variant=0] - selects an alternative within the same mode
+ * @param primaryHex - anchor colour, e.g. "#285B50"
+ * @param mode - one of HARMONY_MODES
+ * @param variant - selects an alternative within the same mode
  *   (used by "regenerate"); varies lightness, never the hue relationship.
- * @returns {{secondary: string, tertiary: string}} hex colours
+ * @returns hex colours for the secondary and tertiary slots
  */
-export function generateHarmonyColors(primaryHex, mode, variant = 0) {
+export function generateHarmonyColors(
+  primaryHex: string,
+  mode: string,
+  variant = 0,
+): { secondary: string; tertiary: string } {
   const primary = hexToHsl(primaryHex);
   if (!primary) {
     throw new Error(`Invalid primary colour: ${primaryHex}`);
   }
-  const offsets = HUE_OFFSETS[mode] ?? HUE_OFFSETS.complementary;
-  const adjust = SL_ADJUSTMENTS[mode] ?? SL_ADJUSTMENTS.complementary;
+  const offsets = HUE_OFFSETS[mode as HarmonyMode] ?? HUE_OFFSETS.complementary;
+  const adjust = SL_ADJUSTMENTS[mode as HarmonyMode] ?? SL_ADJUSTMENTS.complementary;
 
-  const makeColor = (hueOffset, slOffset, variantShift) => {
+  const makeColor = (hueOffset: number, slOffset: { s: number; l: number }, variantShift: number): string => {
     const h = rotateHue(primary.h, hueOffset);
     const s = clamp(primary.s + slOffset.s, 15, 90);
     const l = clamp(primary.l + slOffset.l + variantShift, 12, 88);
@@ -107,6 +113,6 @@ export function generateHarmonyColors(primaryHex, mode, variant = 0) {
 }
 
 /** Validate a harmony mode name. */
-export function isValidHarmonyMode(mode) {
-  return HARMONY_MODES.includes(mode);
+export function isValidHarmonyMode(mode: string): boolean {
+  return (HARMONY_MODES as readonly string[]).includes(mode);
 }

@@ -51,7 +51,7 @@ describe("rgbToHsl / hslToRgb round trip", () => {
       "#FF0000",
     ]) {
       const rgb = parseHex(hex);
-      const hsl = rgbToHsl(rgb);
+      const hsl = rgbToHsl(rgb as NonNullable<typeof rgb>);
       const back = hslToRgb(hsl);
       expect(rgbToHex(back)).toBe(hex.toLowerCase());
     }
@@ -133,31 +133,32 @@ describe("generateHarmonyColors", () => {
   it("never changes the primary colour", () => {
     for (const mode of HARMONY_MODES) {
       const result = generateHarmonyColors(primary, mode);
-      expect(result.primary).toBeUndefined();
       expect(Object.values(result)).not.toContain(primary);
     }
   });
 
+  const toHsl = (hex: string) => rgbToHsl(parseHex(hex) as NonNullable<ReturnType<typeof parseHex>>);
+
   it("triadic places hues at 120 and 240 degrees", () => {
     const result = generateHarmonyColors(primary, "triadic");
-    const primaryHue = rgbToHsl(parseHex(primary)).h;
-    const secHue = rgbToHsl(parseHex(result.secondary)).h;
-    const terHue = rgbToHsl(parseHex(result.tertiary)).h;
+    const primaryHue = toHsl(primary).h;
+    const secHue = toHsl(result.secondary).h;
+    const terHue = toHsl(result.tertiary).h;
     expect((secHue - primaryHue + 360) % 360).toBeCloseTo(120, 0);
     expect((terHue - primaryHue + 360) % 360).toBeCloseTo(240, 0);
   });
 
   it("complementary places hue at 180 degrees", () => {
     const result = generateHarmonyColors(primary, "complementary");
-    const primaryHue = rgbToHsl(parseHex(primary)).h;
-    const secHue = rgbToHsl(parseHex(result.secondary)).h;
+    const primaryHue = toHsl(primary).h;
+    const secHue = toHsl(result.secondary).h;
     expect((secHue - primaryHue + 360) % 360).toBeCloseTo(180, 0);
   });
 
   it("monochromatic keeps the same hue", () => {
     const result = generateHarmonyColors(primary, "monochromatic");
-    const primaryHue = rgbToHsl(parseHex(primary)).h;
-    const secHue = rgbToHsl(parseHex(result.secondary)).h;
+    const primaryHue = toHsl(primary).h;
+    const secHue = toHsl(result.secondary).h;
     // Hex output is 8-bit quantised, so allow a few degrees of drift.
     const delta = Math.min(
       (secHue - primaryHue + 360) % 360,
@@ -175,7 +176,7 @@ describe("generateHarmonyColors", () => {
   it("variants keep the same hue relationships", () => {
     const base = generateHarmonyColors(primary, "triadic", 0);
     const variant = generateHarmonyColors(primary, "triadic", 2);
-    const hueOf = (hex) => rgbToHsl(parseHex(hex)).h;
+    const hueOf = (hex: string) => toHsl(hex).h;
     // Allow small drift from 8-bit hex quantisation.
     expect(
       Math.abs(hueOf(base.secondary) - hueOf(variant.secondary)),
@@ -188,7 +189,7 @@ describe("generateHarmonyColors", () => {
   it("handles hue wraparound near 0/360", () => {
     // Red (hue 0) with analogous -30 should wrap to 330.
     const result = generateHarmonyColors("#ff0000", "analogous");
-    const secHue = rgbToHsl(parseHex(result.secondary)).h;
+    const secHue = toHsl(result.secondary).h;
     expect(secHue).toBeCloseTo(330, 0);
   });
 
@@ -201,7 +202,7 @@ describe("generateHarmonyColors", () => {
       dark.secondary,
       dark.tertiary,
     ]) {
-      const hsl = rgbToHsl(parseHex(hex));
+      const hsl = toHsl(hex);
       // Allow ±1 lightness drift from 8-bit hex quantisation.
       expect(hsl.l).toBeGreaterThanOrEqual(11);
       expect(hsl.l).toBeLessThanOrEqual(89);

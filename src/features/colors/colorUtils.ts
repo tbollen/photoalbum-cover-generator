@@ -6,8 +6,20 @@
  * and the UI.
  */
 
+export interface Rgb {
+  r: number;
+  g: number;
+  b: number;
+}
+
+export interface Hsl {
+  h: number;
+  s: number;
+  l: number;
+}
+
 /** Parse a hex colour string to {r,g,b} (0-255). Returns null when invalid. */
-export function parseHex(hex) {
+export function parseHex(hex: unknown): Rgb | null {
   if (typeof hex !== "string") return null;
   let value = hex.trim();
   if (value.startsWith("#")) value = value.slice(1);
@@ -26,12 +38,12 @@ export function parseHex(hex) {
 }
 
 /** Clamp a number into [min, max]. */
-export function clamp(value, min, max) {
+export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
 /** Convert {r,g,b} 0-255 to {h,s,l} with h in [0,360), s/l in [0,100]. */
-export function rgbToHsl({ r, g, b }) {
+export function rgbToHsl({ r, g, b }: Rgb): Hsl {
   const rn = r / 255;
   const gn = g / 255;
   const bn = b / 255;
@@ -57,7 +69,7 @@ export function rgbToHsl({ r, g, b }) {
   return { h: ((h % 360) + 360) % 360, s: s * 100, l: l * 100 };
 }
 
-function hueToRgbComponent(p, q, t) {
+function hueToRgbComponent(p: number, q: number, t: number): number {
   let tt = t;
   if (tt < 0) tt += 1;
   if (tt > 1) tt -= 1;
@@ -68,7 +80,7 @@ function hueToRgbComponent(p, q, t) {
 }
 
 /** Convert {h,s,l} (h in [0,360), s/l in [0,100]) to {r,g,b} 0-255. */
-export function hslToRgb({ h, s, l }) {
+export function hslToRgb({ h, s, l }: Hsl): Rgb {
   const hn = (((h % 360) + 360) % 360) / 360;
   const sn = clamp(s, 0, 100) / 100;
   const ln = clamp(l, 0, 100) / 100;
@@ -86,40 +98,40 @@ export function hslToRgb({ h, s, l }) {
 }
 
 /** Format {r,g,b} as lowercase #rrggbb. */
-export function rgbToHex({ r, g, b }) {
-  const to2 = (n) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, "0");
+export function rgbToHex({ r, g, b }: Rgb): string {
+  const to2 = (n: number) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, "0");
   return `#${to2(r)}${to2(g)}${to2(b)}`;
 }
 
 /** Parse any supported colour string to hex, or null when invalid. */
-export function toHex(color) {
+export function toHex(color: unknown): string | null {
   const rgb = parseHex(color);
   return rgb ? rgbToHex(rgb) : null;
 }
 
 /** Normalise a hex string to #rrggbb lowercase, or null when invalid. */
-export function normalizeHex(hex) {
+export function normalizeHex(hex: unknown): string | null {
   return toHex(hex);
 }
 
 /** Convert hex to an {h,s,l} object. Returns null for invalid input. */
-export function hexToHsl(hex) {
+export function hexToHsl(hex: string): Hsl | null {
   const rgb = parseHex(hex);
   return rgb ? rgbToHsl(rgb) : null;
 }
 
 /** Convert an {h,s,l} object to a hex string. */
-export function hslToHex(hsl) {
+export function hslToHex(hsl: Hsl): string {
   return rgbToHex(hslToRgb(hsl));
 }
 
 /** WCAG relative luminance of a hex colour. */
-export function relativeLuminance(hex) {
+export function relativeLuminance(hex: string): number {
   const rgb = parseHex(hex);
   if (!rgb) return 0;
-  const channel = (c) => {
-    const v = c / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  const channel = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
   };
   return (
     0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b)
@@ -127,37 +139,31 @@ export function relativeLuminance(hex) {
 }
 
 /**
- * WCAG contrast ratio between two hex colours (1 to 21).
+ * WCAG contrast ratio between two hex colours.
  * Returns null when either colour is invalid.
  */
-export function contrastRatio(hexA, hexB) {
-  const a = parseHex(hexA);
-  const b = parseHex(hexB);
-  if (!a || !b) return null;
-  const la = relativeLuminance(rgbToHex(a));
-  const lb = relativeLuminance(rgbToHex(b));
+export function contrastRatio(a: string, b: string): number | null {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  const parsedA = parseHex(a);
+  const parsedB = parseHex(b);
+  if (!parsedA || !parsedB) return null;
   const lighter = Math.max(la, lb);
   const darker = Math.min(la, lb);
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/**
- * Suggest a readable text colour for a given background.
- * Returns the better of near-black or near-white by WCAG contrast.
- */
-export function suggestReadableTextColor(backgroundHex) {
+/** Suggest #1a1a1a or #ffffff, whichever reads better on the background. */
+export function suggestReadableTextColor(background: string): string {
   const dark = "#1a1a1a";
   const light = "#ffffff";
-  const darkRatio = contrastRatio(backgroundHex, dark) ?? 0;
-  const lightRatio = contrastRatio(backgroundHex, light) ?? 0;
+  const darkRatio = contrastRatio(dark, background) ?? 0;
+  const lightRatio = contrastRatio(light, background) ?? 0;
   return lightRatio >= darkRatio ? light : dark;
 }
 
-/**
- * True when text of the given colour on the given background meets the
- * WCAG AA threshold for large text (3:1). Cover titles are typically large.
- */
-export function isTextReadable(textHex, backgroundHex) {
-  const ratio = contrastRatio(textHex, backgroundHex);
+/** True when text/background contrast meets the 3:1 large-text threshold. */
+export function isTextReadable(text: string, background: string): boolean {
+  const ratio = contrastRatio(text, background);
   return ratio !== null && ratio >= 3;
 }

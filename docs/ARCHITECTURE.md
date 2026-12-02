@@ -13,7 +13,7 @@ Blob downloads.
 ```
 Browser
   ├── React UI (src/components, src/app)
-  ├── Project state (single object, src/features/project/projectSchema.js)
+  ├── Project state (single object, src/features/project/projectSchema.ts)
   ├── Colour utilities (src/features/colors)
   ├── SVG import/sanitisation/mapping (src/features/artwork)
   ├── SVG-based cover preview (src/components/CoverPreview)
@@ -23,12 +23,12 @@ Browser
 
 ## State management
 
-State is a single `project` object held in `App.jsx` with `useState`. There
+State is a single `project` object held in `App.tsx` with `useState`. There
 is no external state library. Panels receive slices of the project plus a
 change callback and patch only their own section, so editing one panel never
 discards another panel's data.
 
-Derived behaviour lives in `App.jsx` handlers:
+Derived behaviour lives in `App.tsx` handlers:
 
 - **Palette changes** — when the primary colour or harmony mode changes,
   generated secondary/tertiary colours are recomputed. Colours marked
@@ -44,32 +44,37 @@ files.
 ## Project data schema
 
 Project files are JSON with `schemaVersion: 1` (see
-`src/features/project/projectSchema.js`). Shape:
+`src/features/project/projectSchema.ts`). Shape:
 
 ```json
 {
   "schemaVersion": 1,
   "project":   { "name", "createdAt", "updatedAt" },
   "document":  { "coverMode", "widthMm", "heightMm", "spineWidthMm",
-                 "unit", "dpi", "bleedMm", "safeMarginMm" },
+                 "unit", "dpi", "bleedMm", "safeMarginMm", "paddingMm" },
   "palette":   { "primary", "secondary", "tertiary", "harmony",
                  "secondarySource", "tertiarySource" },
   "artwork":   { "svgSource", "fileName", "colorMappings",
-                 "x", "y", "scale" },
+                 "x", "y", "scale", "anchor" },
   "typography":{ "title", "subtitle", "fontFamily", "fontSize",
                  "fontWeight", "alignment", "color" },
-  "layout":    { "preset" }
+  "layout":    { "preset", "overrides" }
 }
 ```
 
 Units and normalisation rules:
 
 - All physical dimensions are **millimetres** (`widthMm`, `heightMm`,
-  `bleedMm`, `safeMarginMm`). The `unit` field is display-only.
+  `bleedMm`, `safeMarginMm`, `paddingMm`). The `unit` field is display-only.
 - `fontSize` is millimetres; the preview and export scale it by the
   mm-to-preview/pixel ratio so text scales with the physical size.
-- `artwork.x`/`y` are fractions (0–1) of the trim area; `scale` is a
-  multiplier on the SVG's natural size.
+- `artwork.x`/`y` are fractions (0–1) of the trim area marking the artwork
+  box centre; `scale` is a multiplier on the box size. `anchor` (nine
+  values, default `middle-center`) names which point of the box stays fixed
+  when the artwork is larger than the box.
+- `layout.overrides` holds per-element deviations from the selected preset
+  (artwork x/y/scale/anchor, title/subtitle x/y/size/weight);
+  `resolveLayout` merges them over the preset values.
 - `colorMappings` maps an original SVG colour to a palette slot name
   (`primary`/`secondary`/`tertiary`); the slot is resolved to the current
   hex at render time so palette changes propagate to mapped artwork.
@@ -83,7 +88,7 @@ hooks belong in `validateProject` when the schema evolves).
 
 ## Colour calculation logic
 
-`src/features/colors/colorUtils.js`:
+`src/features/colors/colorUtils.ts`:
 
 - Hex parsing accepts `#rgb` and `#rrggbb`, any case, with or without `#`.
 - RGB↔HSL conversion is the basis for all harmony maths.
@@ -91,7 +96,7 @@ hooks belong in `validateProject` when the schema evolves).
   `suggestReadableTextColor` picks near-black or near-white, whichever
   contrasts more.
 
-`src/features/colors/harmony.js`:
+`src/features/colors/harmony.ts`:
 
 - Eight harmony modes defined by hue offsets from the primary hue
   (documented in the module header and in the user guide).
@@ -104,7 +109,7 @@ hooks belong in `validateProject` when the schema evolves).
 
 ## SVG import and sanitisation
 
-`src/features/artwork/svgUtils.js`:
+`src/features/artwork/svgUtils.ts`:
 
 - `sanitizeSvg` parses with `DOMParser` (as `image/svg+xml`), removes
   `script`/`foreignObject`/`iframe`/`embed`/`object` elements, any element
@@ -126,7 +131,7 @@ design.
 
 ## Preview rendering
 
-`src/components/CoverPreview/CoverPreview.jsx` renders one `<svg>` with a
+`src/components/CoverPreview/CoverPreview.tsx` renders one `<svg>` with a
 viewBox derived from the physical aspect ratio (trim height fixed at 640
 user units). Layers: background rect, artwork `<image>` (data URL), title
 and subtitle `<text>`, then guide overlays (trim/bleed/safe) drawn last so
@@ -135,7 +140,7 @@ pipeline never draws them.
 
 ## Export pipeline
 
-`src/features/export/pngExport.js`:
+`src/features/export/pngExport.ts`:
 
 1. Compute pixel dimensions: `pixels = (mm / 25.4) × DPI`, rounded to
    integers, adding `2 × bleedMm` when bleed is included.
@@ -143,7 +148,7 @@ pipeline never draws them.
    message instead of freezing the tab.
 3. Draw on an offscreen canvas: background, artwork image, then text.
 4. Encode with `canvas.toBlob('image/png')` and hand the Blob to a download
-   link (`src/utils/download.js`).
+   link (`src/utils/download.ts`).
 
 The export draws the same composition as the preview but never the guides
 or any editor UI. PDF export is planned for Phase 3.
@@ -153,7 +158,7 @@ or any editor UI. PDF export is planned for Phase 3.
 UI components are deliberately thin: they render state and call handlers.
 Business rules (harmony generation, validation, dimension maths, export
 geometry) live in `src/features/*` and are unit-tested without a DOM.
-`src/features/artwork/svgUtils.js` is the only module that needs
+`src/features/artwork/svgUtils.ts` is the only module that needs
 `DOMParser`; its sanitisation tests are skipped in Node and exercised in the
 browser.
 

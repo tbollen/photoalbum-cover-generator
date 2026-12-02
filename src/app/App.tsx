@@ -1,0 +1,295 @@
+/**
+ * Application shell and central project state.
+ *
+ * State is a single project object (see features/project/projectSchema.ts).
+ * All updates are non-destructive: settings panels patch only their own
+ * section, and layout presets only change placement values.
+ *
+ * Settings live in collapsible accordion sections (collapsed by default).
+ * Layout values edited after applying a preset are stored as overrides;
+ * "Revert to preset" clears them.
+ */
+
+import { useCallback, useMemo, useState } from 'react';
+import Accordion from '../components/Accordion/Accordion.js';
+import AlbumSettings from '../components/AlbumSettings/AlbumSettings.js';
+import ColorPalette from '../components/ColorPalette/ColorPalette.js';
+import SvgUploader from '../components/SvgUploader/SvgUploader.js';
+import TypographySettings from '../components/TypographySettings/TypographySettings.js';
+import LayoutSettings from '../components/LayoutSettings/LayoutSettings.js';
+import CoverPreview from '../components/CoverPreview/CoverPreview.js';
+import ExportPanel from '../components/ExportPanel/ExportPanel.js';
+import ProjectControls from '../components/ProjectControls/ProjectControls.js';
+import {
+  applySchemaDefaults,
+  createDefaultProject,
+  validateProject,
+  type DocumentSettings,
+  type Palette,
+  type Project,
+  type Typography,
+} from '../features/project/projectSchema.js';
+import { generateHarmonyColors } from '../features/colors/harmony.js';
+import '../styles/app.css';
+
+type Status = { kind: 'info' | 'error' | 'success'; text: string } | null;
+
+export default function App() {
+  const [project, setProject] = useState<Project>(createDefaultProject);
+  const [guides, setGuides] = useState({ showTrim: true, showBleed: false, showSafe: true });
+  const [zoom, setZoom] = useState(0.8);
+  const [status, setStatus] = useState<Status>(null);
+  const [dirty, setDirty] = useState(false);
+
+  const updateProject = useCallback((updater: (prev: Project) => Project) => {
+    setProject((prev) => updater(prev));
+    setDirty(true);
+  }, []);
+
+  /**
+   * Palette changes: when the primary colour or harmony mode changes,
+   * generated secondary/tertiary colours are recomputed from the harmony.
+   * Manual overrides (source === 'manual') are preserved.
+   */
+  const handlePaletteChange = useCallback(
+    (nextPalette: Partial<Palette>) => {
+      updateProject((prev) => {
+        const palette = { ...prev.palette, ...nextPalette };
+        const primaryChanged =
+          nextPalette.primary !== undefined && nextPalette.primary !== prev.palette.primary;
+        const harmonyChanged =
+          nextPalette.harmony !== undefined && nextPalette.harmony !== prev.palette.harmony;
+
+        if (primaryChanged || harmonyChanged) {
+          const generated = generateHarmonyColors(palette.primary, palette.harmony);
+          if (palette.secondarySource !== 'manual' || harmonyChanged) {
+            palette.secondary = generated.secondary;
+            if (!harmonyChanged) palette.secondarySource = 'generated';
+          }
+          if (palette.tertiarySource !== 'manual' || harmonyChanged) {
+            palette.tertiary = generated.tertiary;
+            if (!harmonyChanged) palette.tertiarySource = 'generated';
+          }
+        }
+        return { ...prev, palette };
+      });
+    },
+    [updateProject],
+  );
+
+  /** Regenerate one palette slot from the current harmony (variant varies lightness). */
+  const handleRegenerate = useCallback(
+    (slot: 'secondary' | 'tertiary') => {
+      updateProject((prev) => {
+        const palette = { ...prev.palette };
+        const variant = Math.floor(Math.random() * 4); // lightness variant 0-3
+        const generated = generateHarmonyColors(palette.primary, palette.harmony, variant);
+        palette[slot] = slot === 'secondary' ? generated.secondary : generated.tertiary;
+        palette[`${slot}Source`] = 'generated';
+        return { ...prev, palette };
+      });
+    },
+    [updateProject],
+  );
+
+  const handleDocumentChange = useCallback(
+    (patch: Partial<DocumentSettings> & { name?: string }) => {
+      updateProject((prev) => {
+        const { name, ...docPatch } = patch;
+        return {
+          ...prev,
+          project: name !== undefined ? { ...prev.project, name } : prev.project,
+          document: { ...prev.document, ...docPatch },
+        };
+      });
+    },
+    [updateProject],
+  );
+
+  const handleTypographyChange = useCallback(
+    (patch: Partial<Typography>) => {
+      updateProject((prev) => ({ ...prev, typography: { ...prev.typography, ...patch } }));
+    },
+    [updateProject],
+  );
+
+  const handleArtworkChange = useCallback(
+    (patch: Partial<Project['artwork']>) => {
+      updateProject((prev) => ({ ...prev, artwork: { ...prev.artwork, ...patch } }));
+    },
+    [updateProject],
+  );
+
+  const handleApplyPreset = useCallback(
+    (presetId: string) => {
+      updateProject((prev) => ({
+        ...prev,
+        layout: {
+          ...prev.layout,
+          preset: presetId,
+          overrides: { artwork: {}, title: {}, subtitle: {} },
+        },
+      }));
+    },
+    [updateProject],
+  );
+
+  const handleLayoutOverride = useCallback(
+    (group: "artwork" | "title" | "subtitle", key: string, value: number | string) => {
+      updateProject((prev) => ({
+        ...prev,
+        layout: {
+          ...prev.layout,
+          overrides: {
+            ...prev.layout.overrides,
+            [group]: {
+              ...prev.layout.overrides[group],
+              [key]: value,
+            },
+          },
+        },
+      }));
+    },
+    [updateProject],
+  );
+
+  const handleRevertToPreset = useCallback(() => {
+    updateProject((prev) => ({
+      ...prev,
+      layout: {
+        ...prev.layout,
+        overrides: { artwork: {}, title: {}, subtitle: {} },
+      },
+    }));
+  }, [updateProject]);
+
+  const handleToggleGuides = useCallback(
+    (key: "showTrim" | "showBleed" | "showSafe", value: boolean) => {
+      setGuides((prev) => ({ ...prev, [key]: value }));
+    },
+    [],
+  );
+
+  const handleProjectLoad = useCallback((loaded: Project) => {
+    setProject(loaded);
+    setDirty(false);
+    setStatus(null);
+  }, []);
+
+  const handleOpenFile = useCallback(
+    (parsed: unknown) => {
+      const result = validateProject(parsed);
+      if (!result.valid) {
+        setStatus({ kind: 'error', text: `Cannot open project: ${result.error}` });
+        return;
+      }
+      if (result.project) {
+        handleProjectLoad(applySchemaDefaults(result.project));
+        setStatus({ kind: 'success', text: `Opened "${result.project.project.name}".` });
+      }
+    },
+    [handleProjectLoad],
+  );
+
+  const documentWithDefaults = useMemo(
+    () => ({ name: project.project.name, ...project.document }),
+    [project.project.name, project.document],
+  );
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <h1>
+          {dirty && (
+            <span className="unsaved-dot" title="Unsaved changes" aria-label="Unsaved changes" />
+          )}
+          Photo Album Designer
+        </h1>
+        <div className="header-actions">
+          <ProjectControls project={project} onProjectLoad={handleOpenFile} onStatus={setStatus} />
+          <span className="visually-hidden" aria-live="polite">
+            {status?.text}
+          </span>
+        </div>
+      </header>
+
+      <div className="app-layout">
+        <aside className="settings-panel" aria-label="Design settings">
+          <Accordion id="album" title="Album" summary={project.project.name}>
+            <AlbumSettings document={documentWithDefaults} onDocumentChange={handleDocumentChange} />
+          </Accordion>
+
+          <Accordion id="artwork" title="Artwork" summary={project.artwork.fileName || 'No artwork'}>
+            <SvgUploader
+              artwork={project.artwork}
+              palette={project.palette}
+              onArtworkChange={handleArtworkChange}
+            />
+          </Accordion>
+
+          <Accordion id="layout" title="Layout" summary={project.layout.preset}>
+            <LayoutSettings
+              layout={project.layout}
+              guides={guides}
+              onApplyPreset={handleApplyPreset}
+              onOverrideChange={handleLayoutOverride}
+              onRevertToPreset={handleRevertToPreset}
+              onToggleGuides={handleToggleGuides}
+            />
+          </Accordion>
+
+          <Accordion id="typography" title="Typography" summary={project.typography.title}>
+            <TypographySettings
+              typography={project.typography}
+              background={project.palette.primary}
+              onTypographyChange={handleTypographyChange}
+            />
+          </Accordion>
+
+          <Accordion id="palette" title="Colour palette" summary={project.palette.primary}>
+            <ColorPalette
+              palette={project.palette}
+              onPaletteChange={handlePaletteChange}
+              onRegenerate={handleRegenerate}
+            />
+          </Accordion>
+
+          <Accordion id="export" title="Export">
+            <ExportPanel project={project} />
+          </Accordion>
+        </aside>
+
+        <main className="preview-area" aria-label="Live preview">
+          <div className="preview-toolbar">
+            <label htmlFor="zoom-slider">Zoom</label>
+            <input
+              id="zoom-slider"
+              type="range"
+              min="0.3"
+              max="1.5"
+              step="0.05"
+              value={zoom}
+              onChange={(e) => setZoom(Number(e.target.value))}
+            />
+            <span>{Math.round(zoom * 100)}%</span>
+            <button type="button" className="small" onClick={() => setZoom(0.8)}>
+              Fit
+            </button>
+          </div>
+          <div className="preview-canvas-wrap">
+            <CoverPreview project={project} guides={guides} zoom={zoom} />
+          </div>
+          <p className="hint" style={{ margin: 0 }}>
+            Preview colours are approximate; check exported files before printing.
+            Monitor appearance varies.
+          </p>
+          {status && (
+            <p className={`export-status ${status.kind}`} role="status">
+              {status.text}
+            </p>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

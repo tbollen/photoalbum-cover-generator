@@ -33,8 +33,8 @@ describe("unit conversion", () => {
   });
 
   it("throws for unknown units", () => {
-    expect(() => toMillimetres(1, "pt")).toThrow();
-    expect(() => fromMillimetres(1, "pt")).toThrow();
+    expect(() => toMillimetres(1, "pt" as never)).toThrow();
+    expect(() => fromMillimetres(1, "pt" as never)).toThrow();
   });
 });
 
@@ -106,9 +106,9 @@ describe("exportPixelDimensions", () => {
       dpi: 300,
     });
     // (210 + 2×3) mm at 300 DPI = 216/25.4×300 = 2551.18 → 2551 px
-    expect(dims.widthPx).toBe(2551);
+    expect(dims?.widthPx).toBe(2551);
     // (297 + 2×3) mm at 300 DPI = 303/25.4×300 = 3578.74 → 3579 px
-    expect(dims.heightPx).toBe(3579);
+    expect(dims?.heightPx).toBe(3579);
   });
 
   it("returns null for invalid DPI", () => {

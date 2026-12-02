@@ -1,0 +1,252 @@
+/**
+ * SVG artwork panel: file upload, preview, colour mapping, and placement
+ * controls (position, scale, anchor point). Uploaded files are read locally
+ * and never leave the device.
+ */
+
+import { useRef, useState } from "react";
+import {
+  sanitizeSvg,
+  extractSvgColors,
+  applyColorMappings,
+  svgToDataUrl,
+} from "../../features/artwork/svgUtils.js";
+import {
+  ANCHOR_POINTS,
+  type AnchorPoint,
+  type Artwork,
+  type Palette,
+} from "../../features/project/projectSchema.js";
+
+const ANCHOR_LABELS: Record<AnchorPoint, string> = {
+  "top-left": "Top left",
+  "top-center": "Top centre",
+  "top-right": "Top right",
+  "middle-left": "Middle left",
+  "middle-center": "Middle centre",
+  "middle-right": "Middle right",
+  "bottom-left": "Bottom left",
+  "bottom-center": "Bottom centre",
+  "bottom-right": "Bottom right",
+};
+
+const MAPPING_TARGETS = [
+  { value: "", label: "Keep original" },
+  { value: "primary", label: "Primary" },
+  { value: "secondary", label: "Secondary" },
+  { value: "tertiary", label: "Tertiary" },
+];
+
+interface SvgUploaderProps {
+  artwork: Artwork;
+  palette: Palette;
+  onArtworkChange: (patch: Partial<Artwork>) => void;
+}
+
+export default function SvgUploader({ artwork, palette, onArtworkChange }: SvgUploaderProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [detectedColors, setDetectedColors] = useState<string[]>([]);
+
+  const handleFile = async (file: File) => {
+    setError(null);
+    if (!file.name.toLowerCase().endsWith(".svg")) {
+      setError("Please choose an .svg file.");
+      return;
+    }
+    try {
+      const text = await file.text();
+      const sanitized = sanitizeSvg(text);
+      onArtworkChange({ svgSource: sanitized, fileName: file.name, colorMappings: {} });
+      setDetectedColors(extractSvgColors(sanitized));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The file could not be imported.");
+    }
+  };
+
+  // Mappings store the palette slot name ('primary' | 'secondary' |
+  // 'tertiary'); the slot is resolved to the current hex at render time so
+  // palette changes automatically update mapped artwork.
+  const setMapping = (originalColor: string, target: string) => {
+    const mappings = { ...artwork.colorMappings };
+    if (target) {
+      mappings[originalColor] = target;
+    } else {
+      delete mappings[originalColor];
+    }
+    onArtworkChange({ colorMappings: mappings });
+  };
+
+  const resetMappings = () => onArtworkChange({ colorMappings: {} });
+
+  const resolvedMappings = Object.fromEntries(
+    Object.entries(artwork.colorMappings ?? {})
+      .filter(([, slot]) => palette[slot as keyof Palette])
+      .map(([original, slot]) => [original, palette[slot as keyof Palette]]),
+  );
+  const mappedSvg = artwork.svgSource
+    ? applyColorMappings(artwork.svgSource, resolvedMappings)
+    : "";
+
+  return (
+    <div>
+      <div className="field">
+        <label htmlFor="svg-file">Artwork file (SVG)</label>
+        <input
+          id="svg-file"
+          ref={fileInputRef}
+          type="file"
+          accept=".svg,image/svg+xml"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void handleFile(file);
+            // Allow re-selecting the same file later.
+            e.target.value = "";
+          }}
+        />
+        {error && (
+          <p className="error-text" role="alert">
+            {error}
+          </p>
+        )}
+        {artwork.fileName && !error && <p className="hint">Loaded: {artwork.fileName}</p>}
+      </div>
+
+      {artwork.svgSource && (
+        <div className="field">
+          <button
+            type="button"
+            className="small"
+            onClick={() => {
+              onArtworkChange({ svgSource: "", fileName: "" });
+              setDetectedColors([]);
+              if (fileInputRef.current) fileInputRef.current.value = "";
+            }}
+          >
+            Remove artwork
+          </button>
+        </div>
+      )}
+
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="artwork-x-input">Position X (0–1)</label>
+          <input
+            id="artwork-x-input"
+            type="number"
+            min="0"
+            max="1"
+            step="0.01"
+            value={artwork.x}
+            onChange={(e) => onArtworkChange({ x: Number(e.target.value) })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="artwork-y-input">Position Y (0–1)</label>
+          <input
+            id="artwork-y-input"
+            type="number"
+            min="0"
+            max="1"
+            step="0.01"
+            value={artwork.y}
+            onChange={(e) => onArtworkChange({ y: Number(e.target.value) })}
+          />
+        </div>
+      </div>
+
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="artwork-scale-input">Scale</label>
+          <input
+            id="artwork-scale-input"
+            type="number"
+            min="0.05"
+            max="3"
+            step="0.05"
+            value={artwork.scale}
+            onChange={(e) => onArtworkChange({ scale: Number(e.target.value) })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="artwork-anchor-input">Anchor point</label>
+          <select
+            id="artwork-anchor-input"
+            value={artwork.anchor}
+            onChange={(e) => onArtworkChange({ anchor: e.target.value as AnchorPoint })}
+          >
+            {ANCHOR_POINTS.map((anchor) => (
+              <option key={anchor} value={anchor}>
+                {ANCHOR_LABELS[anchor]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <p className="hint">
+        The anchor point pins the artwork inside its box when it is larger than
+        the box. Default is middle centre.
+      </p>
+
+      {artwork.svgSource && detectedColors.length > 0 && (
+        <div className="field">
+          <span className="field-label">Colour mapping</span>
+          {detectedColors.map((color) => (
+            <div className="field-row" key={color} style={{ alignItems: "center" }}>
+              <span
+                style={{
+                  display: "inline-block",
+                  width: 22,
+                  height: 22,
+                  borderRadius: 4,
+                  background: color,
+                  border: "1px solid var(--border)",
+                  flexShrink: 0,
+                }}
+                aria-hidden="true"
+              />
+              <code style={{ fontSize: 11, flex: 1 }}>{color}</code>
+              <select
+                value={artwork.colorMappings?.[color] ?? ""}
+                onChange={(e) => setMapping(color, e.target.value)}
+                aria-label={`Map ${color} to`}
+                style={{ maxWidth: 130 }}
+              >
+                {MAPPING_TARGETS.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+          <button type="button" className="small" onClick={resetMappings}>
+            Reset to original colours
+          </button>
+        </div>
+      )}
+
+      {artwork.svgSource && (
+        <div className="field">
+          <label htmlFor="artwork-preview">Preview</label>
+          <div
+            id="artwork-preview"
+            style={{
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius)",
+              padding: 8,
+              background: "#fff",
+              textAlign: "center",
+            }}
+          >
+            <img
+              src={svgToDataUrl(mappedSvg)}
+              alt={`Artwork preview: ${artwork.fileName || "imported SVG"}`}
+              style={{ maxWidth: "100%", maxHeight: 120 }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -3,20 +3,35 @@
  *
  * Presets set starting positions and styling for artwork and text. They
  * never delete uploaded artwork or album metadata — they only adjust
- * placement values, which the user can change afterwards.
+ * placement values, which the user can change afterwards. Every value a
+ * preset sets is also editable individually in the Layout panel; the
+ * "Revert to preset" button restores the preset values.
  */
 
-/**
- * @typedef {Object} LayoutPreset
- * @property {string} id
- * @property {string} label
- * @property {string} description
- * @property {Object} artwork - artwork placement {x, y, scale} (fractions of cover)
- * @property {Object} title - title placement and styling
- * @property {Object} subtitle - subtitle placement and styling
- */
+export interface Placement {
+  x: number;
+  y: number;
+  scale: number;
+}
 
-export const LAYOUT_PRESETS = [
+export interface TextPlacement {
+  x: number;
+  y: number;
+  size: number;
+  weight: number;
+  spacing: number;
+}
+
+export interface LayoutPreset {
+  id: string;
+  label: string;
+  description: string;
+  artwork: Placement;
+  title: TextPlacement;
+  subtitle: TextPlacement;
+}
+
+export const LAYOUT_PRESETS: LayoutPreset[] = [
   {
     id: "minimal",
     label: "Minimal",
@@ -60,6 +75,6 @@ export const LAYOUT_PRESETS = [
 ];
 
 /** Get a preset by id. Returns undefined for unknown ids. */
-export function getLayoutPreset(id) {
+export function getLayoutPreset(id: string): LayoutPreset | undefined {
   return LAYOUT_PRESETS.find((preset) => preset.id === id);
 }

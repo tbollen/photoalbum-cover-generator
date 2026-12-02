@@ -9,8 +9,10 @@ for what is not implemented yet.
 
 ## Features
 
-- **Album settings** — album name, physical width/height in millimetres,
-  centimetres, or inches, export DPI, bleed, and safe margin.
+- **Album settings** — album name, preset sizes (A4, A5, A6, squares, prints,
+  and more — defined in `src/features/layout/albumSizes.ts`), custom
+  width/height in millimetres, centimetres, or inches, padding, export DPI,
+  bleed, and safe margin.
 - **Colour palette** — an interactive primary colour picker (hue, saturation,
   lightness sliders, hex input, and a native swatch) plus eight harmony modes
   that generate secondary and tertiary colours: monochromatic, analogous,
@@ -22,11 +24,18 @@ for what is not implemented yet.
   with poor contrast, the app warns and suggests a readable alternative.
 - **SVG artwork** — upload an `.svg` file, see a preview, and map its colours
   to the palette (primary/secondary/tertiary). Uploaded SVGs are sanitised:
-  scripts, event handlers, and external references are removed.
+  scripts, event handlers, and external references are removed. An
+  **anchor point** (nine positions, default middle centre) controls which
+  point of the artwork stays fixed when it is scaled or moved.
 - **Typography** — title and subtitle with font family, size, weight,
-  alignment, and colour, using dependable system fonts.
+  alignment, and colour, using dependable system fonts. Long titles wrap
+  automatically inside the cover padding.
 - **Layout presets** — Minimal, Editorial, Centered, Bold typography, and
-  Graphic-led starting points.
+  Graphic-led starting points, with per-element overrides (position, size,
+  weight, anchor) and a one-click **revert to preset**. All layout options
+  live in the Layout accordion.
+- **Collapsible settings** — the six setting groups (Album, Artwork, Layout,
+  Typography, Colour palette, Export) are accordions, collapsed by default.
 - **Live preview** — an SVG preview that mirrors the physical trim area, with
   optional trim, bleed, and safe-area guides, and zoom that only affects
   display size.
@@ -42,6 +51,7 @@ for what is not implemented yet.
 ## Technology
 
 - [React](https://react.dev) for the interface
+- [TypeScript](https://www.typescriptlang.org) throughout (`.ts`/`.tsx`)
 - [Vite](https://vite.dev) for development and production builds
 - [Vitest](https://vitest.dev) for unit tests
 - Plain CSS; SVG for the preview; Canvas for PNG export
@@ -80,7 +90,7 @@ npm test
 ## GitHub Pages deployment
 
 The app is deployed to GitHub Pages as a static site. The production build
-uses the base path `/photoalbum-cover-generator/` (set in `vite.config.js`)
+uses the base path `/photoalbum-cover-generator/` (set in `vite.config.ts`)
 because GitHub Pages serves project sites under
 `https://USERNAME.github.io/REPOSITORY/`.
 
@@ -99,16 +109,21 @@ Deploying:
   `https://tbollen.github.io/photoalbum-cover-generator/`
 
 If the page loads but shows a blank screen or missing assets, the Vite `base`
-path does not match the repository name. Check `vite.config.js` and rebuild.
+path does not match the repository name. Check `vite.config.ts` and rebuild.
 
 No secrets or backend are required for deployment.
 
 ## How to use the application
 
+All settings live in collapsible accordions on the left; click a header to
+expand it. Each header shows a short summary of the current value.
+
 1. **Start a new album** — the app opens with a default A4 project. Change
-   the album name under _Album details_.
-2. **Set physical dimensions** — enter width and height and pick a unit
-   (mm, cm, or in). Values are stored internally in millimetres.
+   the album name under _Album_.
+2. **Set physical dimensions** — pick a preset size (A4, A5, square, print
+   sizes, …) or enter custom width and height in mm, cm, or in. Values are
+   stored internally in millimetres. Set the padding that keeps text inside
+   an inner margin, plus bleed and safe margin.
 3. **Choose a primary colour** — use the sliders, hex field, or swatch in
    the _Colour palette_ section.
 4. **Choose a harmony mode** — secondary and tertiary colours update
@@ -118,13 +133,19 @@ No secrets or backend are required for deployment.
    Regenerating never changes the primary colour.
 6. **Import an SVG** — choose a file in the _Artwork_ section. Map detected
    colours to palette slots if you like; mappings follow palette changes.
+   Choose an **anchor point** (default middle centre) to control which point
+   of the artwork stays fixed when you scale or move it.
 7. **Add text** — set the title, subtitle, font, size, weight, alignment,
-   and colour under _Typography_.
-8. **Use the preview** — the live preview mirrors the trim area. Toggle
+   and colour under _Typography_. Long titles wrap automatically inside the
+   padding.
+8. **Fine-tune the layout** — pick a preset under _Layout_, then override
+   artwork/title/subtitle position, size, weight, and anchor. Changed values
+   are marked with a dot; press _Revert to preset_ to undo all overrides.
+9. **Use the preview** — the live preview mirrors the trim area. Toggle
    trim/bleed/safe guides under _Layout_ and zoom with the slider.
-9. **Save** — press _Save_ in the header to download a `.album.json`
-   project file. Press _Open_ to restore it later.
-10. **Export** — choose a DPI and whether to include bleed, then press
+10. **Save** — press _Save_ in the header to download a `.album.json`
+    project file. Press _Open_ to restore it later.
+11. **Export** — choose a DPI and whether to include bleed, then press
     _Export PNG_.
 
 ## How project files work
@@ -157,7 +178,7 @@ exports are never transmitted anywhere. There is no analytics or telemetry.
 ## Troubleshooting
 
 - **Blank page after deployment** — the Vite `base` path does not match the
-  repository name; see `vite.config.js`.
+  repository name; see `vite.config.ts`.
 - **SVG will not import** — the file must be valid XML with an `<svg>` root
   and under 5 MB. Scripts and external references are stripped.
 - **Export button disabled** — add a title or artwork first, and check that

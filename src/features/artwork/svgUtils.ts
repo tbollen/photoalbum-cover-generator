@@ -23,35 +23,17 @@ const REMOVED_TAGS = [
   "listener",
 ];
 
-/** Attributes removed during sanitisation. */
-const REMOVED_ATTRS = [
-  "onload",
-  "onerror",
-  "onclick",
-  "onmouseover",
-  "onmouseout",
-  "onmousedown",
-  "onmouseup",
-  "onmousemove",
-  "onkeydown",
-  "onkeyup",
-  "onfocus",
-  "onblur",
-  "onbegin",
-  "onend",
-  "onrepeat",
-  "onanimationstart",
-  "onanimationend",
-];
-
 /** URL schemes that must never appear in href-style attributes. */
 const UNSAFE_URL = /^\s*(javascript|data(?!:image\/)|vbscript|file):/i;
+
+/** href-style attributes checked for unsafe URL schemes. */
+const URL_ATTRS = ["href", "xlink:href", "src", "action", "formaction"];
 
 /**
  * Sanitise an SVG string. Returns the sanitised markup, or throws an Error
  * with a user-facing message when the input is not usable SVG.
  */
-export function sanitizeSvg(svgString) {
+export function sanitizeSvg(svgString: unknown): string {
   if (typeof svgString !== "string" || svgString.trim() === "") {
     throw new Error("The file is empty.");
   }
@@ -59,7 +41,7 @@ export function sanitizeSvg(svgString) {
     throw new Error("The SVG file is too large (limit 5 MB).");
   }
 
-  let doc;
+  let doc: Document;
   try {
     doc = new DOMParser().parseFromString(svgString, "image/svg+xml");
   } catch {
@@ -92,9 +74,7 @@ export function sanitizeSvg(svgString) {
         el.removeAttribute(attr.name);
         continue;
       }
-      if (
-        ["href", "xlink:href", "src", "action", "formaction"].includes(name)
-      ) {
+      if (URL_ATTRS.includes(name)) {
         const value = attr.value.trim();
         if (UNSAFE_URL.test(value) || /^https?:\/\//i.test(value)) {
           el.removeAttribute(attr.name);
@@ -107,9 +87,9 @@ export function sanitizeSvg(svgString) {
 }
 
 /** Extract fill/stroke colour values used in an SVG string. */
-export function extractSvgColors(svgString) {
-  const colors = new Map();
-  const add = (value) => {
+export function extractSvgColors(svgString: string): string[] {
+  const colors = new Map<string, number>();
+  const add = (value: string) => {
     const v = value.trim().toLowerCase();
     if (
       /^#[0-9a-f]{3,8}$/.test(v) ||
@@ -121,7 +101,7 @@ export function extractSvgColors(svgString) {
   };
   // Attribute-based colours: fill="..." and stroke="...".
   const attrPattern = /(fill|stroke)\s*=\s*["']([^"']+)["']/gi;
-  let match;
+  let match: RegExpExecArray | null;
   while ((match = attrPattern.exec(svgString)) !== null) {
     if (match[2].trim().toLowerCase() !== "none") add(match[2]);
   }
@@ -138,11 +118,14 @@ export function extractSvgColors(svgString) {
 /**
  * Apply colour mappings to an SVG string.
  *
- * @param {string} svgString - sanitised SVG markup
- * @param {Object<string,string>} mappings - original colour -> replacement hex
- * @returns {string} SVG markup with colours replaced
+ * @param svgString - sanitised SVG markup
+ * @param mappings - original colour -> replacement hex
+ * @returns SVG markup with colours replaced
  */
-export function applyColorMappings(svgString, mappings) {
+export function applyColorMappings(
+  svgString: string,
+  mappings: Record<string, string>,
+): string {
   let result = svgString;
   for (const [original, replacement] of Object.entries(mappings)) {
     if (!replacement) continue;
@@ -161,6 +144,29 @@ export function applyColorMappings(svgString, mappings) {
 }
 
 /** Encode SVG markup as a data URL suitable for an <img src>. */
-export function svgToDataUrl(svgString) {
+export function svgToDataUrl(svgString: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgString)}`;
+}
+
+/** Read intrinsic dimensions from an SVG string (width/height or viewBox). */
+export function getSvgNaturalSize(svgString: string): { width: number; height: number } {
+  try {
+    const doc = new DOMParser().parseFromString(svgString, "image/svg+xml");
+    const root = doc.documentElement;
+    const wAttr = parseFloat(root.getAttribute("width") ?? "");
+    const hAttr = parseFloat(root.getAttribute("height") ?? "");
+    if (Number.isFinite(wAttr) && Number.isFinite(hAttr) && wAttr > 0 && hAttr > 0) {
+      return { width: wAttr, height: hAttr };
+    }
+    const viewBox = (root.getAttribute("viewBox") ?? "")
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
+    if (viewBox.length === 4 && viewBox.every((n) => Number.isFinite(n))) {
+      return { width: viewBox[2], height: viewBox[3] };
+    }
+  } catch {
+    // fall through to default
+  }
+  return { width: 100, height: 100 };
 }

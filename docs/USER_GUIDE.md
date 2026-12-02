@@ -3,6 +3,10 @@
 This guide explains how to design a photo album cover with the Photo Album
 Designer. Everything happens in your browser; nothing is uploaded anywhere.
 
+All settings live in collapsible sections (accordions) on the left. Click a
+section header to expand or collapse it; each header shows a short summary
+of the current value.
+
 ## Start a new album
 
 The app opens with a default A4 portrait project. Give your album a name in
@@ -11,13 +15,16 @@ export filenames.
 
 ## Set physical dimensions
 
-Under **Album details**, enter the cover **Width** and **Height** and choose
-a unit: millimetres (mm), centimetres (cm), or inches (in). The app stores
+Under **Album**, pick a **preset size** (A4, A5, A6, squares, common print
+sizes, and more) or enter a custom **Width** and **Height** and choose a
+unit: millimetres (mm), centimetres (cm), or inches (in). The app stores
 all dimensions internally in millimetres, so switching units later does not
 lose precision.
 
 Also set:
 
+- **Padding** — an inner margin that keeps title and subtitle text inside;
+  long text wraps automatically at the padding edge.
 - **Export DPI** — dots per inch for the PNG export. 300 is the common print
   default.
 - **Bleed** — extra area outside the trim edge so printing machines can cut
@@ -77,14 +84,18 @@ Detected colours are listed with a dropdown to map each one to **Primary**,
 later change the primary colour, mapped artwork updates too. Use **Reset to
 original colours** to clear all mappings.
 
-Use the **Artwork scale** slider to resize the artwork.
+Use the **Scale** field to resize the artwork and the **Anchor point**
+dropdown to choose which point of the artwork stays fixed when it is scaled
+or moved — nine positions from top left to bottom right, defaulting to
+**middle centre**.
 
 ## Add and style text
 
 Under **Typography**, set the **Title** and optional **Subtitle**, then
 choose a font family, weight, size (in millimetres), alignment, and text
 colour. A contrast warning appears if the text is hard to read against the
-background.
+background. Long titles wrap automatically inside the cover padding instead
+of running off the cover.
 
 ## Use the live preview
 
@@ -95,7 +106,10 @@ The **Zoom** slider changes display size only, not the design.
 
 Layout presets (Minimal, Editorial, Centered, Bold typography, Graphic-led)
 set starting positions and text styling. Applying a preset keeps your
-artwork and album details.
+artwork and album details. Under **Layout** you can also override the
+artwork, title, and subtitle placement (position, size, weight, and anchor)
+individually — changed values are marked with a dot, and **Revert to
+preset** restores the preset in one click.
 
 ## Save and reopen a project
 

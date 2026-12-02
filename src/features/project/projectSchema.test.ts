@@ -3,7 +3,10 @@ import {
   createDefaultProject,
   validateProject,
   serializeProject,
+  applySchemaDefaults,
+  resolveLayout,
   SCHEMA_VERSION,
+  type Project,
 } from "./projectSchema.js";
 
 describe("createDefaultProject", () => {
@@ -17,6 +20,16 @@ describe("createDefaultProject", () => {
     const project = createDefaultProject();
     expect(project.project.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(project.project.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("defaults the artwork anchor to middle-center", () => {
+    const project = createDefaultProject();
+    expect(project.artwork.anchor).toBe("middle-center");
+  });
+
+  it("defaults the document padding", () => {
+    const project = createDefaultProject();
+    expect(project.document.paddingMm).toBeGreaterThan(0);
   });
 });
 
@@ -43,7 +56,7 @@ describe("validateProject", () => {
   });
 
   it("rejects missing schemaVersion", () => {
-    const data = validProject();
+    const data = validProject() as unknown as Record<string, unknown>;
     delete data.schemaVersion;
     expect(validateProject(data).error).toMatch(/schemaVersion/);
   });
@@ -80,7 +93,7 @@ describe("validateProject", () => {
 
   it("rejects missing project name", () => {
     const data = validProject();
-    delete data.project.name;
+    delete (data.project as unknown as Record<string, unknown>).name;
     expect(validateProject(data).error).toMatch(/name/);
   });
 
@@ -92,8 +105,76 @@ describe("validateProject", () => {
   });
 });
 
+describe("applySchemaDefaults", () => {
+  it("fills in missing sections from defaults", () => {
+    const minimal = {
+      schemaVersion: SCHEMA_VERSION,
+      project: { name: "Test", createdAt: "2024-01-01T00:00:00.000Z", updatedAt: "2024-01-01T00:00:00.000Z" },
+      document: { widthMm: 210, heightMm: 297 },
+    } as unknown as Project;
+    const filled = applySchemaDefaults(minimal);
+    expect(filled.document.paddingMm).toBeGreaterThan(0);
+    expect(filled.document.dpi).toBeGreaterThan(0);
+    expect(filled.artwork.anchor).toBe("middle-center");
+    expect(filled.palette.primary).toMatch(/^#[0-9a-fA-F]{6}$/);
+    expect(filled.typography.title).toBeTruthy();
+  });
+
+  it("keeps explicitly provided values", () => {
+    const project = createDefaultProject();
+    project.document.paddingMm = 25;
+    project.artwork.anchor = "top-left";
+    const filled = applySchemaDefaults(project);
+    expect(filled.document.paddingMm).toBe(25);
+    expect(filled.artwork.anchor).toBe("top-left");
+  });
+});
+
+describe("resolveLayout", () => {
+  it("returns preset values when there are no overrides", () => {
+    const project = createDefaultProject();
+    const layout = resolveLayout(project);
+    expect(layout.artwork.x).toBe(layout.preset.artwork.x);
+    expect(layout.artwork.y).toBe(layout.preset.artwork.y);
+    expect(layout.artwork.scale).toBe(layout.preset.artwork.scale);
+    expect(layout.title.size).toBe(layout.preset.title.size);
+    expect(layout.subtitle.size).toBe(layout.preset.subtitle.size);
+  });
+
+  it("merges individual overrides over the preset", () => {
+    const project = createDefaultProject();
+    project.layout.overrides.title.size = 99;
+    project.layout.overrides.artwork.scale = 1.5;
+    const layout = resolveLayout(project);
+    expect(layout.title.size).toBe(99);
+    expect(layout.artwork.scale).toBe(1.5);
+    // Untouched values still come from the preset.
+    expect(layout.title.x).toBe(layout.preset.title.x);
+    expect(layout.artwork.x).toBe(layout.preset.artwork.x);
+  });
+
+  it("uses the artwork anchor override when present", () => {
+    const project = createDefaultProject();
+    project.layout.overrides.artwork.anchor = "top-right";
+    expect(resolveLayout(project).artwork.anchor).toBe("top-right");
+  });
+
+  it("falls back to the project artwork anchor without an override", () => {
+    const project = createDefaultProject();
+    project.artwork.anchor = "bottom-left";
+    expect(resolveLayout(project).artwork.anchor).toBe("bottom-left");
+  });
+
+  it("falls back to the first preset for unknown preset ids", () => {
+    const project = createDefaultProject();
+    project.layout.preset = "does-not-exist";
+    const layout = resolveLayout(project);
+    expect(layout.preset.id).toBeTruthy();
+  });
+});
+
 describe("serializeProject", () => {
-  it("updates the updatedAt timestamp", async () => {
+  it("updates the updatedAt timestamp", () => {
     const project = createDefaultProject();
     project.project.updatedAt = "2000-01-01T00:00:00.000Z";
     const serialized = serializeProject(project);

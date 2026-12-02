@@ -6,9 +6,11 @@
  * and subtitle font dropdowns and are loaded on demand.
  *
  * The picker UI lives in a native <dialog> popup, opened by an
- * "Add Google font" button. The dialog closes itself via a
- * <form method="dialog"> button and the Escape key — no JS needed for
- * that part; only opening requires showModal().
+ * "Add Google font" button. It holds the search box, popular-font
+ * suggestions, the embed-code field, and the list of fonts already in the
+ * project. The dialog closes itself via a <form method="dialog"> button
+ * and the Escape key — no JS needed for that part; only opening requires
+ * showModal().
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -226,29 +228,29 @@ export default function GoogleFontPicker({
             </p>
           )}
         </div>
-      </dialog>
 
-      {Object.keys(googleFonts).length > 0 && (
-        <div className="field">
-          <label>Fonts in this project</label>
-          <ul className="google-font-list">
-            {Object.entries(googleFonts).map(([family, url]) => (
-              <li key={family}>
-                <span style={{ fontFamily: `"${family}", inherit` }}>{family}</span>
-                <button
-                  type="button"
-                  className="small"
-                  onClick={() => removeFamily(family)}
-                  aria-label={`Remove ${family}`}
-                >
-                  Remove
-                </button>
-                <span className="visually-hidden">{url}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+        {Object.keys(googleFonts).length > 0 && (
+          <div className="field">
+            <label>Fonts in this project</label>
+            <ul className="google-font-list">
+              {Object.entries(googleFonts).map(([family, url]) => (
+                <li key={family}>
+                  <span style={{ fontFamily: `"${family}", inherit` }}>{family}</span>
+                  <button
+                    type="button"
+                    className="small"
+                    onClick={() => removeFamily(family)}
+                    aria-label={`Remove ${family}`}
+                  >
+                    Remove
+                  </button>
+                  <span className="visually-hidden">{url}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }

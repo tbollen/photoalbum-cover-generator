@@ -1,0 +1,166 @@
+/**
+ * SVG import, sanitisation, and colour handling.
+ *
+ * Uploaded SVGs are untrusted input. Sanitisation removes:
+ *   - <script> elements and any element named like a script
+ *   - event-handler attributes (on*)
+ *   - javascript: and other unsafe URL schemes in href/xlink:href
+ *   - <foreignObject> elements
+ *   - external resource references (http/https/file URLs in href)
+ *
+ * The sanitised markup is rendered via an <img> with a data: URL, which the
+ * browser treats as a non-executable document — scripts inside never run.
+ * This is the primary defence; attribute stripping is defence in depth.
+ */
+
+/** Elements removed entirely during sanitisation. */
+const REMOVED_TAGS = [
+  "script",
+  "foreignObject",
+  "iframe",
+  "embed",
+  "object",
+  "listener",
+];
+
+/** Attributes removed during sanitisation. */
+const REMOVED_ATTRS = [
+  "onload",
+  "onerror",
+  "onclick",
+  "onmouseover",
+  "onmouseout",
+  "onmousedown",
+  "onmouseup",
+  "onmousemove",
+  "onkeydown",
+  "onkeyup",
+  "onfocus",
+  "onblur",
+  "onbegin",
+  "onend",
+  "onrepeat",
+  "onanimationstart",
+  "onanimationend",
+];
+
+/** URL schemes that must never appear in href-style attributes. */
+const UNSAFE_URL = /^\s*(javascript|data(?!:image\/)|vbscript|file):/i;
+
+/**
+ * Sanitise an SVG string. Returns the sanitised markup, or throws an Error
+ * with a user-facing message when the input is not usable SVG.
+ */
+export function sanitizeSvg(svgString) {
+  if (typeof svgString !== "string" || svgString.trim() === "") {
+    throw new Error("The file is empty.");
+  }
+  if (svgString.length > 5_000_000) {
+    throw new Error("The SVG file is too large (limit 5 MB).");
+  }
+
+  let doc;
+  try {
+    doc = new DOMParser().parseFromString(svgString, "image/svg+xml");
+  } catch {
+    throw new Error("The file could not be parsed as SVG.");
+  }
+  if (doc.querySelector("parsererror")) {
+    throw new Error("The file is not valid SVG (XML parse error).");
+  }
+  const root = doc.documentElement;
+  if (!root || root.nodeName.toLowerCase() !== "svg") {
+    throw new Error("The file does not contain an <svg> element.");
+  }
+
+  // Remove dangerous elements entirely, including their children.
+  for (const tag of REMOVED_TAGS) {
+    for (const el of [...root.getElementsByTagName(tag)]) {
+      el.remove();
+    }
+  }
+  // Also remove any element whose local name contains "script" (e.g. namespaced).
+  for (const el of [...root.getElementsByTagName("*")]) {
+    if (el.nodeName.toLowerCase().includes("script")) el.remove();
+  }
+
+  // Strip event handlers and unsafe URLs from every remaining element.
+  for (const el of [...root.getElementsByTagName("*"), root]) {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith("on")) {
+        el.removeAttribute(attr.name);
+        continue;
+      }
+      if (
+        ["href", "xlink:href", "src", "action", "formaction"].includes(name)
+      ) {
+        const value = attr.value.trim();
+        if (UNSAFE_URL.test(value) || /^https?:\/\//i.test(value)) {
+          el.removeAttribute(attr.name);
+        }
+      }
+    }
+  }
+
+  return new XMLSerializer().serializeToString(root);
+}
+
+/** Extract fill/stroke colour values used in an SVG string. */
+export function extractSvgColors(svgString) {
+  const colors = new Map();
+  const add = (value) => {
+    const v = value.trim().toLowerCase();
+    if (
+      /^#[0-9a-f]{3,8}$/.test(v) ||
+      /^rgba?\(/.test(v) ||
+      /^hsla?\(/.test(v)
+    ) {
+      colors.set(v, (colors.get(v) ?? 0) + 1);
+    }
+  };
+  // Attribute-based colours: fill="..." and stroke="...".
+  const attrPattern = /(fill|stroke)\s*=\s*["']([^"']+)["']/gi;
+  let match;
+  while ((match = attrPattern.exec(svgString)) !== null) {
+    if (match[2].trim().toLowerCase() !== "none") add(match[2]);
+  }
+  // CSS-based colours inside <style> blocks.
+  const cssPattern = /(fill|stroke)\s*:\s*([^;}\s]+)/gi;
+  while ((match = cssPattern.exec(svgString)) !== null) {
+    if (match[2].trim().toLowerCase() !== "none") add(match[2]);
+  }
+  return [...colors.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([color]) => color);
+}
+
+/**
+ * Apply colour mappings to an SVG string.
+ *
+ * @param {string} svgString - sanitised SVG markup
+ * @param {Object<string,string>} mappings - original colour -> replacement hex
+ * @returns {string} SVG markup with colours replaced
+ */
+export function applyColorMappings(svgString, mappings) {
+  let result = svgString;
+  for (const [original, replacement] of Object.entries(mappings)) {
+    if (!replacement) continue;
+    // Escape regex-special characters in the original colour string.
+    const escaped = original.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    result = result.replace(
+      new RegExp(`(fill|stroke)(\\s*=\\s*["'])${escaped}(["'])`, "gi"),
+      `$1$2${replacement}$3`,
+    );
+    result = result.replace(
+      new RegExp(`(fill|stroke)(\\s*:\\s*)${escaped}(?=[;}\\s])`, "gi"),
+      `$1$2${replacement}`,
+    );
+  }
+  return result;
+}
+
+/** Encode SVG markup as a data URL suitable for an <img src>. */
+export function svgToDataUrl(svgString) {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgString)}`;
+}

@@ -116,6 +116,35 @@ export function extractSvgColors(svgString: string): string[] {
 }
 
 /**
+ * Resolve stored colour mappings to actual hex values.
+ *
+ * A mapping value is either a palette slot name ("primary", "secondary",
+ * "tertiary") or a custom hex colour ("#rrggbb"). Slot names are resolved
+ * against the current palette so palette edits propagate to mapped artwork;
+ * unknown slots or empty palette entries are dropped.
+ *
+ * @param mappings - original colour -> slot name or custom hex
+ * @param palette - current palette providing the slot hex values
+ * @returns original colour -> replacement hex, ready for applyColorMappings
+ */
+export function resolveColorMappings(
+  mappings: Record<string, string> | undefined,
+  palette: { primary: string; secondary: string; tertiary: string },
+): Record<string, string> {
+  const resolved: Record<string, string> = {};
+  for (const [original, value] of Object.entries(mappings ?? {})) {
+    if (!value) continue;
+    if (value.startsWith("#")) {
+      resolved[original] = value;
+    } else if (value === "primary" || value === "secondary" || value === "tertiary") {
+      const hex = palette[value];
+      if (hex) resolved[original] = hex;
+    }
+  }
+  return resolved;
+}
+
+/**
  * Apply colour mappings to an SVG string.
  *
  * @param svgString - sanitised SVG markup

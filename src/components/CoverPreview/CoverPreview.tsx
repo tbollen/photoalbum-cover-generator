@@ -13,6 +13,7 @@ import {
   getSvgNaturalSize,
   svgToDataUrl,
   applyColorMappings,
+  resolveColorMappings,
 } from "../../features/artwork/svgUtils.js";
 import { wrapText } from "../../features/typography/textWrap.js";
 import { resolveLayout, resolveTextStyles, type Project } from "../../features/project/projectSchema.js";
@@ -44,15 +45,10 @@ export default function CoverPreview({ project, guides, zoom, fitSize, fontsVers
   const totalW = trimW + bleed * 2;
   const totalH = trimH + bleed * 2;
 
-  // Resolve colour mappings (slot names -> current hex) for the preview.
+  // Resolve colour mappings (slot names or custom hex -> current hex).
   const mappedSvg = useMemo(() => {
     if (!artwork.svgSource) return "";
-    const resolved = Object.fromEntries(
-      Object.entries(artwork.colorMappings ?? {})
-        .filter(([, slot]) => palette[slot as keyof typeof palette])
-        .map(([original, slot]) => [original, palette[slot as keyof typeof palette]]),
-    );
-    return applyColorMappings(artwork.svgSource, resolved);
+    return applyColorMappings(artwork.svgSource, resolveColorMappings(artwork.colorMappings, palette));
   }, [artwork.svgSource, artwork.colorMappings, palette]);
 
   const artworkRect = useMemo(() => {

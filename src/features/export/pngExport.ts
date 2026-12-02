@@ -7,7 +7,7 @@
  */
 
 import { exportPixelDimensions, isLargeExport } from "../project/dimensions.js";
-import { svgToDataUrl, getSvgNaturalSize, applyColorMappings } from "../artwork/svgUtils.js";
+import { svgToDataUrl, getSvgNaturalSize, applyColorMappings, resolveColorMappings } from "../artwork/svgUtils.js";
 import { wrapText } from "../typography/textWrap.js";
 import { ensureFontsLoaded } from "../fonts/googleFonts.js";
 import { resolveLayout, resolveTextStyles, type AnchorPoint, type Project } from "../project/projectSchema.js";
@@ -142,7 +142,12 @@ async function drawArtwork(
   const natural = getSvgNaturalSize(artwork.svgSource);
   const placement = resolveLayout(project).artwork;
   const rect = computeArtworkRect(placement, natural, trimW, trimH);
-  const mappedSvg = applyColorMappings(artwork.svgSource, artwork.colorMappings);
+  // Resolve slot names / custom hex values to actual colours; the export
+  // must match the preview, which resolves mappings against the palette.
+  const mappedSvg = applyColorMappings(
+    artwork.svgSource,
+    resolveColorMappings(artwork.colorMappings, project.palette),
+  );
   const img = new Image();
   img.decoding = "sync";
   await new Promise<void>((resolve, reject) => {

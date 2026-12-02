@@ -9,6 +9,7 @@ import {
   sanitizeSvg,
   extractSvgColors,
   applyColorMappings,
+  resolveColorMappings,
   svgToDataUrl,
 } from "../../features/artwork/svgUtils.js";
 import {
@@ -35,6 +36,7 @@ const MAPPING_TARGETS = [
   { value: "primary", label: "Primary" },
   { value: "secondary", label: "Secondary" },
   { value: "tertiary", label: "Tertiary" },
+  { value: "custom", label: "Custom" },
 ];
 
 interface SvgUploaderProps {
@@ -81,9 +83,10 @@ export default function SvgUploader({ artwork, palette, onArtworkChange }: SvgUp
     }
   };
 
-  // Mappings store the palette slot name ('primary' | 'secondary' |
-  // 'tertiary'); the slot is resolved to the current hex at render time so
-  // palette changes automatically update mapped artwork.
+  // Mappings store either a palette slot name ('primary' | 'secondary' |
+  // 'tertiary') or a custom hex ('#rrggbb'); slot names are resolved to the
+  // current hex at render time so palette changes automatically update
+  // mapped artwork.
   const setMapping = (originalColor: string, target: string) => {
     const mappings = { ...artwork.colorMappings };
     if (target) {
@@ -94,13 +97,15 @@ export default function SvgUploader({ artwork, palette, onArtworkChange }: SvgUp
     onArtworkChange({ colorMappings: mappings });
   };
 
+  const setCustomMappingColor = (originalColor: string, hex: string) => {
+    onArtworkChange({
+      colorMappings: { ...artwork.colorMappings, [originalColor]: hex },
+    });
+  };
+
   const resetMappings = () => onArtworkChange({ colorMappings: {} });
 
-  const resolvedMappings = Object.fromEntries(
-    Object.entries(artwork.colorMappings ?? {})
-      .filter(([, slot]) => palette[slot as keyof Palette])
-      .map(([original, slot]) => [original, palette[slot as keyof Palette]]),
-  );
+  const resolvedMappings = resolveColorMappings(artwork.colorMappings, palette);
   const mappedSvg = artwork.svgSource
     ? applyColorMappings(artwork.svgSource, resolvedMappings)
     : "";
@@ -223,35 +228,81 @@ export default function SvgUploader({ artwork, palette, onArtworkChange }: SvgUp
       {artwork.svgSource && detectedColors.length > 0 && (
         <div className="field">
           <span className="field-label">Colour mapping</span>
-          {detectedColors.map((color) => (
-            <div className="field-row" key={color} style={{ alignItems: "center" }}>
-              <span
-                style={{
-                  display: "inline-block",
-                  width: 22,
-                  height: 22,
-                  borderRadius: 4,
-                  background: color,
-                  border: "1px solid var(--border)",
-                  flexShrink: 0,
-                }}
-                aria-hidden="true"
-              />
-              <code style={{ fontSize: 11, flex: 1 }}>{color}</code>
-              <select
-                value={artwork.colorMappings?.[color] ?? ""}
-                onChange={(e) => setMapping(color, e.target.value)}
-                aria-label={`Map ${color} to`}
-                style={{ maxWidth: 130 }}
-              >
-                {MAPPING_TARGETS.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
+          {detectedColors.map((color) => {
+            const mapping = artwork.colorMappings?.[color] ?? "";
+            const isCustom = mapping === "custom" || mapping.startsWith("#");
+            return (
+              <div className="field-row" key={color} style={{ alignItems: "center" }}>
+                <span
+                  style={{
+                    display: "inline-block",
+                    width: 22,
+                    height: 22,
+                    borderRadius: 4,
+                    background: color,
+                    border: "1px solid var(--border)",
+                    flexShrink: 0,
+                  }}
+                  aria-hidden="true"
+                />
+                <code style={{ fontSize: 11, flex: 1 }}>{color}</code>
+                <select
+                  value={isCustom ? "custom" : mapping}
+                  onChange={(e) => {
+                    if (e.target.value === "custom") {
+                      // Seed the custom colour with the original so the
+                      // picker starts from a sensible value.
+                      setCustomMappingColor(color, /^#[0-9a-fA-F]{6}$/.test(color) ? color : "#000000");
+                    } else {
+                      setMapping(color, e.target.value);
+                    }
+                  }}
+                  aria-label={`Map ${color} to`}
+                  style={{ maxWidth: 130 }}
+                >
+                  {MAPPING_TARGETS.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            );
+          })}
+          {detectedColors.some((color) => {
+            const mapping = artwork.colorMappings?.[color] ?? "";
+            return mapping === "custom" || mapping.startsWith("#");
+          }) && (
+            <div className="field" style={{ marginTop: 6 }}>
+              <span className="field-label">Custom colours</span>
+              {detectedColors
+                .filter((color) => {
+                  const mapping = artwork.colorMappings?.[color] ?? "";
+                  return mapping === "custom" || mapping.startsWith("#");
+                })
+                .map((color) => {
+                  const hex = artwork.colorMappings?.[color] ?? "#000000";
+                  return (
+                    <div className="field-row" key={color} style={{ alignItems: "center" }}>
+                      <code style={{ fontSize: 11, flex: 1 }}>{color} →</code>
+                      <input
+                        type="text"
+                        value={hex}
+                        onChange={(e) => setCustomMappingColor(color, e.target.value)}
+                        aria-label={`Custom hex for ${color}`}
+                        style={{ flex: 1, minWidth: 90 }}
+                      />
+                      <input
+                        type="color"
+                        value={/^#[0-9a-fA-F]{6}$/.test(hex) ? hex : "#000000"}
+                        onChange={(e) => setCustomMappingColor(color, e.target.value)}
+                        aria-label={`Custom colour picker for ${color}`}
+                      />
+                    </div>
+                  );
+                })}
             </div>
-          ))}
+          )}
           <button type="button" className="small" onClick={resetMappings}>
             Reset to original colours
           </button>

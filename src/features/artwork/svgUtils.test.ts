@@ -11,6 +11,7 @@ import {
   sanitizeSvg,
   extractSvgColors,
   applyColorMappings,
+  resolveColorMappings,
   svgToDataUrl,
 } from "./svgUtils.js";
 
@@ -56,6 +57,32 @@ describe("extractSvgColors", () => {
     const svg = `<svg><rect fill="#aa0000"/><rect fill="#aa0000"/><rect fill="#00aa00"/></svg>`;
     const colors = extractSvgColors(svg);
     expect(colors[0]).toBe("#aa0000");
+  });
+});
+
+describe("resolveColorMappings", () => {
+  const palette = { primary: "#112233", secondary: "#445566", tertiary: "#778899" };
+
+  it("resolves slot names to palette hex values", () => {
+    const resolved = resolveColorMappings({ "#aa0000": "secondary" }, palette);
+    expect(resolved).toEqual({ "#aa0000": "#445566" });
+  });
+
+  it("passes custom hex values through unchanged", () => {
+    const resolved = resolveColorMappings({ "#aa0000": "#ffcc00" }, palette);
+    expect(resolved).toEqual({ "#aa0000": "#ffcc00" });
+  });
+
+  it("drops empty values and unknown slots", () => {
+    const resolved = resolveColorMappings(
+      { "#aa0000": "", "#00aa00": "bogus" },
+      palette,
+    );
+    expect(resolved).toEqual({});
+  });
+
+  it("handles undefined mappings", () => {
+    expect(resolveColorMappings(undefined, palette)).toEqual({});
   });
 });
 

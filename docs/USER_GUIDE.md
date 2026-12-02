@@ -80,9 +80,11 @@ is read locally, sanitised (scripts, event handlers, and external references
 are removed), and shown in a preview.
 
 Detected colours are listed with a dropdown to map each one to **Primary**,
-**Secondary**, or **Tertiary**. Mapped colours follow the palette: if you
-later change the primary colour, mapped artwork updates too. Use **Reset to
-original colours** to clear all mappings.
+**Secondary**, **Tertiary**, or **Custom**. Mapped colours follow the
+palette: if you later change the primary colour, mapped artwork updates too.
+Choose **Custom** to pick any colour with the hex field and colour picker —
+custom colours stay fixed when the palette changes. Use **Reset to original
+colours** to clear all mappings.
 
 Use the **Scale** field to resize the artwork and the **Anchor point**
 dropdown to choose which point of the artwork stays fixed when it is scaled

@@ -22,11 +22,13 @@ interface CoverPreviewProps {
   zoom: number;
   /** Available pixel size of the preview container (fit = 100%). */
   fitSize: { width: number; height: number } | null;
+  /** Bumped when web fonts finish loading so text re-wraps with real metrics. */
+  fontsVersion?: number;
 }
 
 const PREVIEW_HEIGHT = 640;
 
-export default function CoverPreview({ project, guides, zoom, fitSize }: CoverPreviewProps) {
+export default function CoverPreview({ project, guides, zoom, fitSize, fontsVersion = 0 }: CoverPreviewProps) {
   const { document: doc, palette, typography, artwork } = project;
 
   const layout = useMemo(() => resolveLayout(project), [project]);
@@ -72,7 +74,7 @@ export default function CoverPreview({ project, guides, zoom, fitSize }: CoverPr
         titleStyle.fontFamily,
         titleStyle.decorations.weight,
       ),
-    [typography.title, titleStyle.fontFamily, titleStyle.decorations.weight, maxTextWidth, layout.title, scale],
+    [typography.title, titleStyle.fontFamily, titleStyle.decorations.weight, maxTextWidth, layout.title, scale, fontsVersion],
   );
 
   const subtitleLines = useMemo(
@@ -85,7 +87,7 @@ export default function CoverPreview({ project, guides, zoom, fitSize }: CoverPr
             subtitleStyle.decorations.weight,
           )
         : [],
-    [typography.subtitle, subtitleStyle.fontFamily, subtitleStyle.decorations.weight, maxTextWidth, layout.subtitle, scale],
+    [typography.subtitle, subtitleStyle.fontFamily, subtitleStyle.decorations.weight, maxTextWidth, layout.subtitle, scale, fontsVersion],
   );
 
   const titleSize = layout.title.size * scale;

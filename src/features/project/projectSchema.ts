@@ -125,6 +125,13 @@ export interface Typography {
   titleColourSource?: TextColourSource;
   /** Where the subtitle colour comes from; undefined inherits the title's. */
   subtitleColourSource?: TextColourSource;
+  /**
+   * Google Fonts used by this project: family name -> css2 URL to load.
+   * Font family strings in fontFamily/subtitleFontFamily may reference
+   * these; the app injects the stylesheets and waits for them before
+   * rendering text or exporting.
+   */
+  googleFonts?: Record<string, string>;
 }
 
 export interface Layout {
@@ -194,6 +201,7 @@ export function createDefaultProject(): Project {
       alignment: "center",
       color: "#FFFFFF",
       titleColourSource: "custom",
+      googleFonts: {},
     },
     layout: {
       preset: "centered",

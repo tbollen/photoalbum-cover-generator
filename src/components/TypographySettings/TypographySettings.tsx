@@ -10,6 +10,7 @@
 import { suggestReadableTextColor, contrastRatio } from "../../features/colors/colorUtils.js";
 import { resolveTextStyles, type Palette, type Typography } from "../../features/project/projectSchema.js";
 import TextStyleControls from "./TextStyleControls.js";
+import GoogleFontPicker from "./GoogleFontPicker.js";
 
 interface TypographySettingsProps {
   typography: Typography;
@@ -55,6 +56,7 @@ export default function TypographySettings({
         colourSource={titleStyle.colourSource}
         color={titleStyle.color}
         palette={palette}
+        googleFonts={typography.googleFonts}
         onFontFamilyChange={(fontFamily) => update({ fontFamily })}
         onAlignmentChange={(alignment) => update({ alignment })}
         onDecorationsChange={(patch) =>
@@ -95,6 +97,7 @@ export default function TypographySettings({
         colourSource={subtitleStyle.colourSource}
         color={subtitleStyle.color}
         palette={palette}
+        googleFonts={typography.googleFonts}
         inheritFromTitle
         onFontFamilyChange={(value) =>
           update({ subtitleFontFamily: value === "" ? undefined : value })
@@ -115,6 +118,8 @@ export default function TypographySettings({
         Size for both texts is set in the Layout panel. The subtitle uses the
         title's font, decorations, and colour unless changed here.
       </p>
+
+      <GoogleFontPicker typography={typography} onTypographyChange={onTypographyChange} />
 
       {(titleRatio !== null && titleRatio < 3) || (subtitleRatio !== null && subtitleRatio < 3) ? (
         <p className="error-text" role="status">

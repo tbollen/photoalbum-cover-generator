@@ -9,6 +9,7 @@
 import { exportPixelDimensions, isLargeExport } from "../project/dimensions.js";
 import { svgToDataUrl, getSvgNaturalSize, applyColorMappings } from "../artwork/svgUtils.js";
 import { wrapText } from "../typography/textWrap.js";
+import { ensureFontsLoaded } from "../fonts/googleFonts.js";
 import { resolveLayout, resolveTextStyles, type AnchorPoint, type Project } from "../project/projectSchema.js";
 
 /** Fraction of the artwork box the SVG is scaled into (matches preview). */
@@ -111,6 +112,10 @@ export async function exportCoverPng(
   const offsetY = bleed * pxPerMm;
 
   await drawArtwork(ctx, project, { trimW, trimH, offsetX, offsetY });
+  // Make sure web fonts (Google Fonts) are loaded before measuring and
+  // drawing text; falls back silently when unavailable.
+  const styles = resolveTextStyles(project.typography, project.palette);
+  await ensureFontsLoaded([styles.title.fontFamily, styles.subtitle.fontFamily]);
   drawText(ctx, project, { trimW, trimH, offsetX, offsetY, pxPerMm });
 
   const blob = await new Promise<Blob>((resolve, reject) => {

@@ -21,6 +21,20 @@ export const FONT_FAMILIES = [
   { value: '"Courier New", monospace', label: "Courier New (monospace)" },
 ];
 
+/** CSS font-family value for a Google font family name. */
+export function googleFontFamilyValue(family: string): string {
+  return `"${family}", sans-serif`;
+}
+
+/** Extract the Google family name from a css value, or null. */
+export function googleFamilyFromValue(
+  value: string,
+  known: Record<string, string>,
+): string | null {
+  const name = value.split(",")[0].trim().replace(/^["']|["']$/g, "");
+  return name in known ? name : null;
+}
+
 const ALIGNMENTS: { value: TextAlignment; label: string }[] = [
   { value: "left", label: "Left" },
   { value: "center", label: "Center" },
@@ -45,6 +59,8 @@ interface TextStyleControlsProps {
   colourSource: TextColourSource;
   color: string;
   palette: Palette;
+  /** Google fonts added to the project: family name -> css2 URL. */
+  googleFonts?: Record<string, string>;
   /** Show a "same as title" option for the subtitle's inherited values. */
   inheritFromTitle?: boolean;
   onFontFamilyChange: (value: string) => void;
@@ -62,6 +78,7 @@ export default function TextStyleControls({
   colourSource,
   color,
   palette,
+  googleFonts,
   inheritFromTitle = false,
   onFontFamilyChange,
   onAlignmentChange,
@@ -85,6 +102,15 @@ export default function TextStyleControls({
                 {f.label}
               </option>
             ))}
+            {googleFonts && Object.keys(googleFonts).length > 0 && (
+              <optgroup label="Google Fonts">
+                {Object.keys(googleFonts).map((family) => (
+                  <option key={family} value={googleFontFamilyValue(family)}>
+                    {family} (Google)
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </div>
         <div className="field">

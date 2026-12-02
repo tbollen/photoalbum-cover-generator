@@ -323,6 +323,76 @@ button.small {
   color: #7a5c1e;
 }
 
+/* ---------- Google Fonts picker ---------- */
+
+.google-font-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.google-font-chips .chip {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: none;
+  padding: 3px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.google-font-chips .chip:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.google-font-chips .chip:disabled {
+  cursor: default;
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.google-font-found {
+  margin-top: 6px;
+}
+
+.google-font-found button {
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.google-font-found button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.google-font-found .hint {
+  margin-top: 4px;
+}
+
+.google-font-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.google-font-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 5px 8px;
+  font-size: 14px;
+}
+
 /* ---------- Preview ---------- */
 
 .preview-canvas-wrap {

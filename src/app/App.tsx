@@ -30,6 +30,7 @@ import {
   type Typography,
 } from '../features/project/projectSchema.js';
 import { generateHarmonyColors } from '../features/colors/harmony.js';
+import { ensureStylesheet, ensureFontsLoaded } from '../features/fonts/googleFonts.js';
 import '../styles/app.css';
 
 type Status = { kind: 'info' | 'error' | 'success'; text: string } | null;
@@ -238,6 +239,29 @@ export default function App() {
     [project.project.name, project.document],
   );
 
+  // Load any Google Fonts used by the project: inject their stylesheets and
+  // re-render once loading completes so text measurement and the preview use
+  // the real fonts (fontsVersion invalidates the preview's memoised wrap).
+  const [fontsVersion, setFontsVersion] = useState(0);
+  const googleFontFamilies = useMemo(
+    () => Object.keys(project.typography.googleFonts ?? {}),
+    [project.typography.googleFonts],
+  );
+  useEffect(() => {
+    if (googleFontFamilies.length === 0) return;
+    for (const family of googleFontFamilies) {
+      const url = project.typography.googleFonts?.[family];
+      if (url) ensureStylesheet(url);
+    }
+    let cancelled = false;
+    ensureFontsLoaded(googleFontFamilies).then(() => {
+      if (!cancelled) setFontsVersion((v) => v + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [googleFontFamilies, project.typography.googleFonts]);
+
   return (
     <div className="app">
       <header className="app-header">
@@ -325,6 +349,7 @@ export default function App() {
               guides={guides}
               zoom={zoom}
               fitSize={fitSize}
+              fontsVersion={fontsVersion}
             />
           </div>
           <p className="hint" style={{ margin: 0 }}>

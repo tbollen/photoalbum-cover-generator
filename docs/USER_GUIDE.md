@@ -103,6 +103,11 @@ its source while becoming transparent. A contrast warning appears if the
 text is hard to read against the background. Long titles wrap automatically
 inside the cover padding instead of running off the cover.
 
+To use a Google font, click **Add Google font…** in the Typography panel.
+The popup lets you search a family by name (with popular suggestions), or
+paste a Google Fonts embed code. Added fonts appear in the font dropdowns
+and can be removed again from the "Fonts in this project" list.
+
 ## Use the live preview
 
 The preview mirrors the physical trim area and updates as you edit. Under

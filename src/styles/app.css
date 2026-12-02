@@ -325,6 +325,48 @@ button.small {
 
 /* ---------- Google Fonts picker ---------- */
 
+/* Native <dialog> popup for adding a Google font. */
+.google-font-dialog {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  max-width: 420px;
+  width: calc(100vw - 48px);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+}
+
+.google-font-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.google-font-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.google-font-dialog-header h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.google-font-dialog-close {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text-muted);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.google-font-dialog-close:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
 .google-font-chips {
   display: flex;
   flex-wrap: wrap;

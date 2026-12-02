@@ -31,12 +31,15 @@ import {
 } from '../features/project/projectSchema.js';
 import { generateHarmonyColors } from '../features/colors/harmony.js';
 import { ensureStylesheet, ensureFontsLoaded } from '../features/fonts/googleFonts.js';
+import { loadProjectFromStorage } from '../features/project/projectStorage.js';
 import '../styles/app.css';
 
 type Status = { kind: 'info' | 'error' | 'success'; text: string } | null;
 
 export default function App() {
-  const [project, setProject] = useState<Project>(createDefaultProject);
+  // Restore the last saved project from browser storage; fall back to the
+  // default project when nothing (valid) is stored.
+  const [project, setProject] = useState<Project>(() => loadProjectFromStorage() ?? createDefaultProject());
   const [guides, setGuides] = useState({ showTrim: true, showBleed: false, showSafe: true });
   const [zoom, setZoom] = useState(0.8);
 

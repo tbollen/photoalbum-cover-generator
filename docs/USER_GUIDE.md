@@ -124,9 +124,18 @@ preset** restores the preset in one click.
 
 ## Save and reopen a project
 
-Press **Save** in the header to download a `.album.json` file containing all
-settings and your artwork. Press **Open** and choose that file to restore
-the project. The dot next to the app title indicates unsaved changes.
+The header has three project buttons:
+
+- **Save project** stores the project in this browser (localStorage). The
+  project is restored automatically the next time you open the app, so your
+  work survives a page reload or browser restart.
+- **Download project** saves a `.album.json` file containing all settings
+  and your artwork — use this for backups or to move a project between
+  devices.
+- **Import project** restores a project from a `.album.json` file. The
+  imported project replaces the browser-stored copy.
+
+The dot next to the app title indicates unsaved changes.
 
 ## Export a PNG
 

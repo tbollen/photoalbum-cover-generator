@@ -208,6 +208,19 @@ button.small {
   font-size: 12px;
 }
 
+/* Inline Material Design icons inside buttons. */
+.material-icon {
+  flex-shrink: 0;
+  vertical-align: -3px;
+  margin-right: 5px;
+}
+
+.project-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 /* ---------- Accordions ---------- */
 
 .accordion-header {

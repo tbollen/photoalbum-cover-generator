@@ -1,10 +1,13 @@
 /**
- * Header project controls: open and save project files. Loading validates
- * the parsed JSON through App (onProjectLoad receives raw parsed data).
+ * Header project controls: download the project as a file, import a project
+ * file, and save the project to browser storage. Loading validates the
+ * parsed JSON through App (onProjectLoad receives raw parsed data).
  */
 
 import { useRef } from "react";
+import MaterialIcon from "../MaterialIcon/MaterialIcon.js";
 import { serializeProject, type Project } from "../../features/project/projectSchema.js";
+import { saveProjectToStorage } from "../../features/project/projectStorage.js";
 import { downloadTextFile } from "../../utils/download.js";
 
 interface ProjectControlsProps {
@@ -21,10 +24,19 @@ export default function ProjectControls({ project, onProjectLoad, onStatus }: Pr
     (project.project.name || "cover").replace(/[^\w\-]+/g, "-").replace(/^-+|-+$/g, "") ||
     "cover";
 
-  const handleSave = () => {
+  const handleDownload = () => {
     const data = serializeProject(project);
     downloadTextFile(`${baseName}.album.json`, JSON.stringify(data, null, 2));
-    onStatus({ kind: "success", text: `Saved "${project.project.name}".` });
+    onStatus({ kind: "success", text: `Downloaded "${project.project.name}" as ${baseName}.album.json.` });
+  };
+
+  const handleSaveToBrowser = () => {
+    const saved = saveProjectToStorage(project);
+    onStatus(
+      saved
+        ? { kind: "success", text: `Saved "${project.project.name}" in this browser.` }
+        : { kind: "error", text: "Could not save in this browser (storage unavailable)." },
+    );
   };
 
   const handleLoad = async (file: File) => {
@@ -38,15 +50,21 @@ export default function ProjectControls({ project, onProjectLoad, onStatus }: Pr
 
   return (
     <div className="project-controls">
-      <button type="button" className="small" onClick={handleSave}>
+      <button type="button" className="small" onClick={handleSaveToBrowser}>
+        <MaterialIcon name="content-save-outline" />
         Save project
+      </button>
+      <button type="button" className="small" onClick={handleDownload}>
+        <MaterialIcon name="download-outline" />
+        Download project
       </button>
       <button
         type="button"
         className="small"
         onClick={() => fileInputRef.current?.click()}
       >
-        Open project
+        <MaterialIcon name="folder-open-outline" />
+        Import project
       </button>
       <input
         ref={fileInputRef}

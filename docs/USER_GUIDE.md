@@ -113,7 +113,9 @@ and can be removed again from the "Fonts in this project" list.
 The preview mirrors the physical trim area and updates as you edit. Under
 **Layout** you can toggle the **trim outline**, **bleed area**, and **safe
 margin** guides — these are visual aids only and never appear in exports.
-The **Zoom** slider changes display size only, not the design.
+The **Zoom** slider changes display size only, not the design. **Fit**
+scales the cover to the preview area, and **Actual size** sets the zoom to
+exactly 100%.
 
 Layout presets (Minimal, Editorial, Centered, Bold typography, Graphic-led)
 set starting positions and text styling. Applying a preset keeps your

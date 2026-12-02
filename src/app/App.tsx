@@ -19,6 +19,7 @@ import TypographySettings from '../components/TypographySettings/TypographySetti
 import LayoutSettings from '../components/LayoutSettings/LayoutSettings.js';
 import CoverPreview from '../components/CoverPreview/CoverPreview.js';
 import ExportPanel from '../components/ExportPanel/ExportPanel.js';
+import MaterialIcon from '../components/MaterialIcon/MaterialIcon.js';
 import ProjectControls from '../components/ProjectControls/ProjectControls.js';
 import {
   applySchemaDefaults,
@@ -344,6 +345,15 @@ export default function App() {
             <span>{Math.round(zoom * 100)}%</span>
             <button type="button" className="small" onClick={() => setZoom(0.8)}>
               Fit
+            </button>
+            <button
+              type="button"
+              className="small"
+              title="Set zoom to 100%"
+              onClick={() => setZoom(1)}
+            >
+              <MaterialIcon name="numeric-1-box-outline" />
+              Actual size
             </button>
           </div>
           <div className="preview-canvas-wrap" ref={canvasWrapRef}>

@@ -13,6 +13,15 @@ import { getLayoutPreset, LAYOUT_PRESETS } from "../layout/presets.js";
 
 export const SCHEMA_VERSION = 1;
 
+/**
+ * Default artwork: a simple circle so new projects have something to place
+ * and style immediately. Users can replace it with their own SVG at any
+ * time (file upload or pasted markup).
+ */
+export const DEFAULT_ARTWORK_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
+  '<circle cx="50" cy="50" r="45" fill="#B64D48"/></svg>';
+
 /** Artwork anchor point: where the artwork is pinned relative to its box. */
 export type AnchorPoint =
   | "top-left"
@@ -143,8 +152,8 @@ export function createDefaultProject(): Project {
       tertiarySource: "generated",
     },
     artwork: {
-      svgSource: "",
-      fileName: "",
+      svgSource: DEFAULT_ARTWORK_SVG,
+      fileName: "default-circle.svg",
       colorMappings: {},
       x: 0.5,
       y: 0.5,

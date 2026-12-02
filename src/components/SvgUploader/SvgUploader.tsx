@@ -47,20 +47,37 @@ export default function SvgUploader({ artwork, palette, onArtworkChange }: SvgUp
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [detectedColors, setDetectedColors] = useState<string[]>([]);
+  const [pastedSvg, setPastedSvg] = useState("");
+
+  const applySvgSource = (source: string, name: string) => {
+    try {
+      const sanitized = sanitizeSvg(source);
+      onArtworkChange({ svgSource: sanitized, fileName: name, colorMappings: {} });
+      setDetectedColors(extractSvgColors(sanitized));
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The SVG could not be imported.");
+      return false;
+    }
+  };
 
   const handleFile = async (file: File) => {
-    setError(null);
     if (!file.name.toLowerCase().endsWith(".svg")) {
       setError("Please choose an .svg file.");
       return;
     }
-    try {
-      const text = await file.text();
-      const sanitized = sanitizeSvg(text);
-      onArtworkChange({ svgSource: sanitized, fileName: file.name, colorMappings: {} });
-      setDetectedColors(extractSvgColors(sanitized));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "The file could not be imported.");
+    const text = await file.text();
+    applySvgSource(text, file.name);
+  };
+
+  const handlePasteApply = () => {
+    if (!pastedSvg.trim()) {
+      setError("Paste some SVG markup first.");
+      return;
+    }
+    if (applySvgSource(pastedSvg, "pasted-svg.svg")) {
+      setPastedSvg("");
     }
   };
 
@@ -110,6 +127,21 @@ export default function SvgUploader({ artwork, palette, onArtworkChange }: SvgUp
           </p>
         )}
         {artwork.fileName && !error && <p className="hint">Loaded: {artwork.fileName}</p>}
+      </div>
+
+      <div className="field">
+        <label htmlFor="svg-paste">Or paste SVG code</label>
+        <textarea
+          id="svg-paste"
+          rows={4}
+          placeholder='<svg viewBox="0 0 100 100">…</svg>'
+          value={pastedSvg}
+          onChange={(e) => setPastedSvg(e.target.value)}
+          spellCheck={false}
+        />
+        <button type="button" className="small" onClick={handlePasteApply}>
+          Apply pasted SVG
+        </button>
       </div>
 
       {artwork.svgSource && (

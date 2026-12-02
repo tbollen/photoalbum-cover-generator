@@ -1,34 +1,37 @@
 /**
  * Typography settings: title and subtitle text plus per-text styling
- * (font family, alignment, colour). Both blocks use the shared
- * TextStyleControls component; the subtitle can inherit the title's font
- * and colour. Font size and weight are controlled from the Layout panel
- * (per-text placement), so this panel covers content and styling only.
+ * (font family, alignment, decorations, colour). Both blocks use the shared
+ * TextStyleControls component; the subtitle can inherit the title's font,
+ * decorations, and colour. Colours can come from a palette slot or be
+ * custom. Font size is controlled from the Layout panel (per-text
+ * placement), so this panel covers content and styling only.
  */
 
 import { suggestReadableTextColor, contrastRatio } from "../../features/colors/colorUtils.js";
-import type { Typography } from "../../features/project/projectSchema.js";
+import { resolveTextStyles, type Palette, type Typography } from "../../features/project/projectSchema.js";
 import TextStyleControls from "./TextStyleControls.js";
 
 interface TypographySettingsProps {
   typography: Typography;
+  palette: Palette;
   background: string;
   onTypographyChange: (patch: Partial<Typography>) => void;
 }
 
 export default function TypographySettings({
   typography,
+  palette,
   background,
   onTypographyChange,
 }: TypographySettingsProps) {
   const update = (patch: Partial<Typography>) => onTypographyChange({ ...typography, ...patch });
-  const ratio = contrastRatio(typography.color, background);
+  const styles = resolveTextStyles(typography, palette);
+  const titleStyle = styles.title;
+  const subtitleStyle = styles.subtitle;
   const suggestion = suggestReadableTextColor(background);
 
-  const subtitleFontFamily = typography.subtitleFontFamily ?? typography.fontFamily;
-  const subtitleAlignment = typography.subtitleAlignment ?? typography.alignment;
-  const subtitleColor = typography.subtitleColor ?? typography.color;
-  const subtitleRatio = contrastRatio(subtitleColor, background);
+  const titleRatio = contrastRatio(titleStyle.color, background);
+  const subtitleRatio = contrastRatio(subtitleStyle.color, background);
 
   return (
     <div>
@@ -46,12 +49,31 @@ export default function TypographySettings({
       <h3 className="sub-heading">Title style</h3>
       <TextStyleControls
         idPrefix="title"
-        fontFamily={typography.fontFamily}
-        alignment={typography.alignment}
-        color={typography.color}
+        fontFamily={titleStyle.fontFamily}
+        alignment={titleStyle.alignment}
+        decorations={titleStyle.decorations}
+        colourSource={titleStyle.colourSource}
+        color={titleStyle.color}
+        palette={palette}
         onFontFamilyChange={(fontFamily) => update({ fontFamily })}
         onAlignmentChange={(alignment) => update({ alignment })}
-        onColorChange={(color) => update({ color })}
+        onDecorationsChange={(patch) =>
+          update({
+            titleDecorations: { ...typography.titleDecorations, ...patch },
+            // Keep the legacy fontWeight field in sync so old exports and
+            // schema consumers still see the right weight.
+            ...(patch.weight !== undefined ? { fontWeight: patch.weight } : {}),
+          })
+        }
+        onColourSourceChange={(source) =>
+          update({
+            titleColourSource: source,
+            // Seed the custom colour from the palette slot being replaced so
+            // switching back to Custom keeps the last shown colour.
+            ...(source === "custom" ? { color: titleStyle.color } : {}),
+          })
+        }
+        onCustomColorChange={(color) => update({ color, titleColourSource: "custom" })}
       />
 
       <div className="field">
@@ -67,28 +89,41 @@ export default function TypographySettings({
       <h3 className="sub-heading">Subtitle style</h3>
       <TextStyleControls
         idPrefix="subtitle"
-        fontFamily={subtitleFontFamily}
-        alignment={subtitleAlignment}
-        color={subtitleColor}
+        fontFamily={subtitleStyle.fontFamily}
+        alignment={subtitleStyle.alignment}
+        decorations={subtitleStyle.decorations}
+        colourSource={subtitleStyle.colourSource}
+        color={subtitleStyle.color}
+        palette={palette}
         inheritFromTitle
         onFontFamilyChange={(value) =>
           update({ subtitleFontFamily: value === "" ? undefined : value })
         }
         onAlignmentChange={(alignment) => update({ subtitleAlignment: alignment })}
-        onColorChange={(color) => update({ subtitleColor: color })}
+        onDecorationsChange={(patch) =>
+          update({ subtitleDecorations: { ...typography.subtitleDecorations, ...patch } })
+        }
+        onColourSourceChange={(source) =>
+          update({
+            subtitleColourSource: source,
+            ...(source === "custom" ? { subtitleColor: subtitleStyle.color } : {}),
+          })
+        }
+        onCustomColorChange={(color) => update({ subtitleColor: color, subtitleColourSource: "custom" })}
       />
       <p className="hint">
-        Size and weight for both texts are set in the Layout panel. The
-        subtitle uses the title's font and colour unless changed here.
+        Size for both texts is set in the Layout panel. The subtitle uses the
+        title's font, decorations, and colour unless changed here.
       </p>
 
-      {(ratio !== null && ratio < 3) || (subtitleRatio !== null && subtitleRatio < 3) ? (
+      {(titleRatio !== null && titleRatio < 3) || (subtitleRatio !== null && subtitleRatio < 3) ? (
         <p className="error-text" role="status">
-          Low contrast ({Math.min(ratio ?? 99, subtitleRatio ?? 99).toFixed(1)}:1) against
+          Low contrast ({Math.min(titleRatio ?? 99, subtitleRatio ?? 99).toFixed(1)}:1) against
           the background. Suggested readable colour: <code>{suggestion}</code>
         </p>
       ) : null}
     </div>
   );
 }
+
 

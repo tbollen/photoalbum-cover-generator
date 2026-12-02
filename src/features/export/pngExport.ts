@@ -164,7 +164,7 @@ function drawText(
 ): void {
   const typo = project.typography;
   const layout = resolveLayout(project);
-  const styles = resolveTextStyles(typo);
+  const styles = resolveTextStyles(typo, project.palette);
   const titleStyle = styles.title;
   const subtitleStyle = styles.subtitle;
   const padding = project.document.paddingMm * pxPerMm;
@@ -185,20 +185,39 @@ function drawText(
   ctx.textAlign = titleStyle.alignment === "left" ? "left" : titleStyle.alignment === "right" ? "right" : "center";
 
   // Title block: vertically centred on the layout title position.
-  const titleLines = wrapText(typo.title, maxTextWidth / titleSizePx, titleStyle.fontFamily, layout.title.weight);
+  const titleLines = wrapText(typo.title, maxTextWidth / titleSizePx, titleStyle.fontFamily, titleStyle.decorations.weight);
   const titleLineHeight = titleSizePx * lineHeight;
   const titleBlockTop = offsetY + layout.title.y * trimH - (titleLines.length * titleLineHeight) / 2;
 
-  ctx.font = `${layout.title.weight} ${titleSizePx}px ${titleStyle.fontFamily}`;
+  ctx.font = [
+    titleStyle.decorations.italic ? "italic" : "",
+    `${titleStyle.decorations.weight} ${titleSizePx}px`,
+    titleStyle.fontFamily,
+  ].filter(Boolean).join(" ");
+  if (titleStyle.decorations.letterSpacing) {
+    ctx.letterSpacing = `${titleStyle.decorations.letterSpacing * titleSizePx}px`;
+  }
   let y = titleBlockTop + titleLineHeight / 2;
   for (const line of titleLines) {
-    ctx.fillText(line, anchorX, y);
+    const drawLine = titleStyle.decorations.uppercase ? line.toUpperCase() : line;
+    ctx.fillText(drawLine, anchorX, y);
+    if (titleStyle.decorations.underline) {
+      const metrics = ctx.measureText(drawLine);
+      const underlineY = y + titleSizePx * 0.12;
+      ctx.fillRect(
+        titleStyle.alignment === "left" ? anchorX : anchorX - metrics.width,
+        underlineY,
+        metrics.width,
+        Math.max(1, titleSizePx * 0.05),
+      );
+    }
     y += titleLineHeight;
   }
+  ctx.letterSpacing = "0px";
 
   // Subtitle block: vertically centred on the layout subtitle position.
   if (typo.subtitle) {
-    const subtitleWeight = Math.max(100, layout.subtitle.weight);
+    const subtitleWeight = Math.max(100, subtitleStyle.decorations.weight);
     const subtitleLines = wrapText(
       typo.subtitle,
       maxTextWidth / subtitleSizePx,
@@ -217,11 +236,30 @@ function drawText(
 
     ctx.fillStyle = subtitleStyle.color;
     ctx.textAlign = subtitleStyle.alignment === "left" ? "left" : subtitleStyle.alignment === "right" ? "right" : "center";
-    ctx.font = `${subtitleWeight} ${subtitleSizePx}px ${subtitleStyle.fontFamily}`;
+    ctx.font = [
+      subtitleStyle.decorations.italic ? "italic" : "",
+      `${subtitleWeight} ${subtitleSizePx}px`,
+      subtitleStyle.fontFamily,
+    ].filter(Boolean).join(" ");
+    if (subtitleStyle.decorations.letterSpacing) {
+      ctx.letterSpacing = `${subtitleStyle.decorations.letterSpacing * subtitleSizePx}px`;
+    }
     y = subtitleBlockTop + subtitleLineHeight / 2;
     for (const line of subtitleLines) {
-      ctx.fillText(line, subtitleAnchorX, y);
+      const drawLine = subtitleStyle.decorations.uppercase ? line.toUpperCase() : line;
+      ctx.fillText(drawLine, subtitleAnchorX, y);
+      if (subtitleStyle.decorations.underline) {
+        const metrics = ctx.measureText(drawLine);
+        const underlineY = y + subtitleSizePx * 0.12;
+        ctx.fillRect(
+          subtitleStyle.alignment === "left" ? subtitleAnchorX : subtitleAnchorX - metrics.width,
+          underlineY,
+          metrics.width,
+          Math.max(1, subtitleSizePx * 0.05),
+        );
+      }
       y += subtitleLineHeight;
     }
+    ctx.letterSpacing = "0px";
   }
 }

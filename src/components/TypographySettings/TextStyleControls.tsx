@@ -1,10 +1,17 @@
 /**
- * Reusable per-text style controls: font family, alignment, and colour.
- * Used by the Typography panel for both the title and the subtitle so the
- * two blocks stay visually and behaviourally consistent.
+ * Reusable per-text style controls: font family, alignment, decorations
+ * (weight, italic, underline, letter spacing, uppercase), and colour
+ * (palette slot or custom). Used by the Typography panel for both the
+ * title and the subtitle so the two blocks stay consistent.
  */
 
-import type { TextAlignment } from "../../features/project/projectSchema.js";
+import type {
+  Palette,
+  TextAlignment,
+  TextColourSource,
+  TextDecorations,
+} from "../../features/project/projectSchema.js";
+import ColourPicker from "./ColourPicker.js";
 
 export const FONT_FAMILIES = [
   { value: "Georgia, serif", label: "Georgia (serif)" },
@@ -20,28 +27,47 @@ const ALIGNMENTS: { value: TextAlignment; label: string }[] = [
   { value: "right", label: "Right" },
 ];
 
+const WEIGHTS: { value: number; label: string }[] = [
+  { value: 300, label: "Light (300)" },
+  { value: 400, label: "Regular (400)" },
+  { value: 500, label: "Medium (500)" },
+  { value: 600, label: "Semibold (600)" },
+  { value: 700, label: "Bold (700)" },
+  { value: 800, label: "Extra bold (800)" },
+];
+
 interface TextStyleControlsProps {
   /** Unique prefix for element ids (e.g. "title", "subtitle"). */
   idPrefix: string;
   fontFamily: string;
   alignment: TextAlignment;
+  decorations: TextDecorations;
+  colourSource: TextColourSource;
   color: string;
+  palette: Palette;
   /** Show a "same as title" option for the subtitle's inherited values. */
   inheritFromTitle?: boolean;
   onFontFamilyChange: (value: string) => void;
   onAlignmentChange: (value: TextAlignment) => void;
-  onColorChange: (value: string) => void;
+  onDecorationsChange: (patch: Partial<TextDecorations>) => void;
+  onColourSourceChange: (source: TextColourSource) => void;
+  onCustomColorChange: (hex: string) => void;
 }
 
 export default function TextStyleControls({
   idPrefix,
   fontFamily,
   alignment,
+  decorations,
+  colourSource,
   color,
+  palette,
   inheritFromTitle = false,
   onFontFamilyChange,
   onAlignmentChange,
-  onColorChange,
+  onDecorationsChange,
+  onColourSourceChange,
+  onCustomColorChange,
 }: TextStyleControlsProps) {
   return (
     <>
@@ -77,15 +103,72 @@ export default function TextStyleControls({
         </div>
       </div>
 
-      <div className="field">
-        <label htmlFor={`${idPrefix}-color`}>Colour</label>
-        <input
-          id={`${idPrefix}-color`}
-          type="color"
-          value={/^#[0-9a-fA-F]{6}$/.test(color) ? color : "#000000"}
-          onChange={(e) => onColorChange(e.target.value)}
-        />
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor={`${idPrefix}-weight`}>Weight</label>
+          <select
+            id={`${idPrefix}-weight`}
+            value={decorations.weight}
+            onChange={(e) => onDecorationsChange({ weight: Number(e.target.value) })}
+          >
+            {WEIGHTS.map((w) => (
+              <option key={w.value} value={w.value}>
+                {w.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={`${idPrefix}-letter-spacing`}>Letter spacing (em)</label>
+          <input
+            id={`${idPrefix}-letter-spacing`}
+            type="number"
+            min="-0.1"
+            max="0.5"
+            step="0.01"
+            value={decorations.letterSpacing}
+            onChange={(e) => onDecorationsChange({ letterSpacing: Number(e.target.value) })}
+          />
+        </div>
       </div>
+
+      <div className="field-row" style={{ gap: 16 }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <input
+            type="checkbox"
+            checked={decorations.italic}
+            onChange={(e) => onDecorationsChange({ italic: e.target.checked })}
+          />
+          Italic
+        </label>
+        <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <input
+            type="checkbox"
+            checked={decorations.underline}
+            onChange={(e) => onDecorationsChange({ underline: e.target.checked })}
+          />
+          Underline
+        </label>
+        <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <input
+            type="checkbox"
+            checked={decorations.uppercase}
+            onChange={(e) => onDecorationsChange({ uppercase: e.target.checked })}
+          />
+          Uppercase
+        </label>
+      </div>
+
+      <ColourPicker
+        idPrefix={idPrefix}
+        label="Colour"
+        source={colourSource}
+        color={color}
+        palette={palette}
+        onSourceChange={onColourSourceChange}
+        onCustomColorChange={onCustomColorChange}
+      />
     </>
   );
 }
+

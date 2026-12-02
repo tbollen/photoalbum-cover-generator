@@ -262,6 +262,7 @@ export default function App() {
           <Accordion id="typography" title="Typography" summary={project.typography.title}>
             <TypographySettings
               typography={project.typography}
+              palette={project.palette}
               background={project.palette.primary}
               onTypographyChange={handleTypographyChange}
             />

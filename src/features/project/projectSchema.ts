@@ -49,6 +49,8 @@ export const ANCHOR_POINTS: AnchorPoint[] = [
 export type PaletteSlot = "primary" | "secondary" | "tertiary";
 export type ColourSource = "generated" | "manual";
 export type TextAlignment = "left" | "center" | "right";
+/** Where a text colour comes from: a palette slot or a custom hex. */
+export type TextColourSource = PaletteSlot | "custom";
 
 export interface ProjectMeta {
   name: string;
@@ -92,6 +94,17 @@ export interface Artwork {
   anchor: AnchorPoint;
 }
 
+/** Per-text decoration options shared by title and subtitle. */
+export interface TextDecorations {
+  /** CSS font-weight (100–900). */
+  weight: number;
+  italic: boolean;
+  underline: boolean;
+  /** Extra letter spacing in em units (can be negative). */
+  letterSpacing: number;
+  uppercase: boolean;
+}
+
 export interface Typography {
   title: string;
   subtitle: string;
@@ -104,6 +117,14 @@ export interface Typography {
   subtitleFontFamily?: string;
   subtitleAlignment?: TextAlignment;
   subtitleColor?: string;
+  /** Per-text decorations; undefined falls back to the title's value. */
+  subtitleDecorations?: Partial<TextDecorations>;
+  /** Title decorations; weight defaults to fontWeight for compatibility. */
+  titleDecorations?: Partial<TextDecorations>;
+  /** Where the title colour comes from: a palette slot or a custom hex. */
+  titleColourSource?: TextColourSource;
+  /** Where the subtitle colour comes from; undefined inherits the title's. */
+  subtitleColourSource?: TextColourSource;
 }
 
 export interface Layout {
@@ -172,6 +193,7 @@ export function createDefaultProject(): Project {
       fontWeight: 600,
       alignment: "center",
       color: "#FFFFFF",
+      titleColourSource: "custom",
     },
     layout: {
       preset: "centered",
@@ -294,20 +316,52 @@ export function serializeProject(project: Project): Project {
 
 /**
  * Effective per-text styles: the subtitle falls back to the title's font,
- * alignment, and colour when no per-text override is set. Size and weight
- * come from the layout (preset + overrides) and are resolved separately.
+ * alignment, colour, and decorations when no per-text override is set.
+ * Size comes from the layout (preset + overrides) and is resolved separately.
  */
-export function resolveTextStyles(typography: Typography) {
+export const DEFAULT_TEXT_DECORATIONS: TextDecorations = {
+  weight: 400,
+  italic: false,
+  underline: false,
+  letterSpacing: 0,
+  uppercase: false,
+};
+
+export function resolveTextStyles(typography: Typography, palette?: Palette) {
+  const titleDecorations: TextDecorations = {
+    ...DEFAULT_TEXT_DECORATIONS,
+    // fontWeight is the legacy/simple field; titleDecorations.weight (if set)
+    // takes precedence.
+    weight: typography.fontWeight,
+    ...typography.titleDecorations,
+  };
+  const subtitleDecorations: TextDecorations = {
+    ...titleDecorations,
+    ...typography.subtitleDecorations,
+  };
+
+  const titleColorSource = typography.titleColourSource ?? "custom";
+  const subtitleColorSource = typography.subtitleColourSource ?? titleColorSource;
+
+  const fromSource = (source: TextColourSource, fallback: string): string => {
+    if (palette && source !== "custom") return palette[source] || fallback;
+    return fallback;
+  };
+
   return {
     title: {
       fontFamily: typography.fontFamily,
       alignment: typography.alignment,
-      color: typography.color,
+      color: fromSource(titleColorSource, typography.color),
+      colourSource: titleColorSource,
+      decorations: titleDecorations,
     },
     subtitle: {
       fontFamily: typography.subtitleFontFamily ?? typography.fontFamily,
       alignment: typography.subtitleAlignment ?? typography.alignment,
-      color: typography.subtitleColor ?? typography.color,
+      color: fromSource(subtitleColorSource, typography.subtitleColor ?? typography.color),
+      colourSource: subtitleColorSource,
+      decorations: subtitleDecorations,
     },
   };
 }

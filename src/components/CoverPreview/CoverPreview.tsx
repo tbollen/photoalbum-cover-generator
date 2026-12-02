@@ -16,7 +16,6 @@ import {
 } from "../../features/artwork/svgUtils.js";
 import { wrapText } from "../../features/typography/textWrap.js";
 import { resolveLayout, resolveTextStyles, type Project } from "../../features/project/projectSchema.js";
-
 interface CoverPreviewProps {
   project: Project;
   guides: { showTrim: boolean; showBleed: boolean; showSafe: boolean };
@@ -60,18 +59,19 @@ export default function CoverPreview({ project, guides, zoom }: CoverPreviewProp
   const padding = doc.paddingMm * scale;
   const maxTextWidth = Math.max(trimW - padding * 2, 10);
 
+  const textStyles = resolveTextStyles(typography, palette);
+  const { title: titleStyle, subtitle: subtitleStyle } = textStyles;
+
   const titleLines = useMemo(
     () =>
       wrapText(
         typography.title,
         maxTextWidth / (layout.title.size * scale),
-        typography.fontFamily,
-        layout.title.weight,
+        titleStyle.fontFamily,
+        titleStyle.decorations.weight,
       ),
-    [typography.title, typography.fontFamily, maxTextWidth, layout.title, scale],
+    [typography.title, titleStyle.fontFamily, titleStyle.decorations.weight, maxTextWidth, layout.title, scale],
   );
-  const textStyles = resolveTextStyles(typography);
-  const { title: titleStyle, subtitle: subtitleStyle } = textStyles;
 
   const subtitleLines = useMemo(
     () =>
@@ -80,10 +80,10 @@ export default function CoverPreview({ project, guides, zoom }: CoverPreviewProp
             typography.subtitle,
             maxTextWidth / (layout.subtitle.size * scale),
             subtitleStyle.fontFamily,
-            layout.subtitle.weight,
+            subtitleStyle.decorations.weight,
           )
         : [],
-    [typography.subtitle, subtitleStyle.fontFamily, maxTextWidth, layout.subtitle, scale],
+    [typography.subtitle, subtitleStyle.fontFamily, subtitleStyle.decorations.weight, maxTextWidth, layout.subtitle, scale],
   );
 
   const titleSize = layout.title.size * scale;
@@ -154,12 +154,15 @@ export default function CoverPreview({ project, guides, zoom }: CoverPreviewProp
           y={bleed + titleBlockTop + i * titleLineHeight + titleLineHeight / 2}
           fontFamily={titleStyle.fontFamily}
           fontSize={titleSize}
-          fontWeight={layout.title.weight}
+          fontWeight={titleStyle.decorations.weight}
+          fontStyle={titleStyle.decorations.italic ? "italic" : undefined}
+          textDecoration={titleStyle.decorations.underline ? "underline" : undefined}
+          letterSpacing={titleStyle.decorations.letterSpacing * titleSize || undefined}
           fill={titleStyle.color}
           textAnchor={textAnchor}
           dominantBaseline="middle"
         >
-          {line}
+          {titleStyle.decorations.uppercase ? line.toUpperCase() : line}
         </text>
       ))}
 
@@ -171,12 +174,15 @@ export default function CoverPreview({ project, guides, zoom }: CoverPreviewProp
           y={bleed + subtitleBlockTop + i * subtitleLineHeight + subtitleLineHeight / 2}
           fontFamily={subtitleStyle.fontFamily}
           fontSize={subtitleSize}
-          fontWeight={layout.subtitle.weight}
+          fontWeight={subtitleStyle.decorations.weight}
+          fontStyle={subtitleStyle.decorations.italic ? "italic" : undefined}
+          textDecoration={subtitleStyle.decorations.underline ? "underline" : undefined}
+          letterSpacing={subtitleStyle.decorations.letterSpacing * subtitleSize || undefined}
           fill={subtitleStyle.color}
           textAnchor={subtitleTextAnchor}
           dominantBaseline="middle"
         >
-          {line}
+          {subtitleStyle.decorations.uppercase ? line.toUpperCase() : line}
         </text>
       ))}
 

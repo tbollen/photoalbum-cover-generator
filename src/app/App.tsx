@@ -115,7 +115,28 @@ export default function App() {
 
   const handleArtworkChange = useCallback(
     (patch: Partial<Project['artwork']>) => {
-      updateProject((prev) => ({ ...prev, artwork: { ...prev.artwork, ...patch } }));
+      updateProject((prev) => {
+        // Placement values (x/y/scale/anchor) are layout concerns: the
+        // preview and export read them from layout.overrides over the
+        // preset, so patches are mirrored there. Without this, the
+        // position/scale inputs in the Artwork panel would have no effect.
+        const { x, y, scale, anchor, ...artworkPatch } = patch;
+        const placementOverride: Project['layout']['overrides']['artwork'] = {
+          ...prev.layout.overrides.artwork,
+        };
+        if (x !== undefined) placementOverride.x = x;
+        if (y !== undefined) placementOverride.y = y;
+        if (scale !== undefined) placementOverride.scale = scale;
+        if (anchor !== undefined) placementOverride.anchor = anchor;
+        return {
+          ...prev,
+          artwork: { ...prev.artwork, ...artworkPatch, x: x ?? prev.artwork.x, y: y ?? prev.artwork.y, scale: scale ?? prev.artwork.scale, anchor: anchor ?? prev.artwork.anchor },
+          layout: {
+            ...prev.layout,
+            overrides: { ...prev.layout.overrides, artwork: placementOverride },
+          },
+        };
+      });
     },
     [updateProject],
   );

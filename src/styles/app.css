@@ -336,11 +336,11 @@ button.small {
   border-radius: var(--radius);
   min-height: 400px;
   padding: 24px;
+  /* Let a zoomed-in cover overflow and scroll instead of being clamped. */
+  overflow: auto;
 }
 
 .preview-svg {
-  max-width: 100%;
-  max-height: 70vh;
   box-shadow: 0 2px 14px rgba(0, 0, 0, 0.14);
   background: #fff;
 }

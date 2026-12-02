@@ -10,7 +10,7 @@
  * "Revert to preset" clears them.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Accordion from '../components/Accordion/Accordion.js';
 import AlbumSettings from '../components/AlbumSettings/AlbumSettings.js';
 import ColorPalette from '../components/ColorPalette/ColorPalette.js';
@@ -38,6 +38,27 @@ export default function App() {
   const [project, setProject] = useState<Project>(createDefaultProject);
   const [guides, setGuides] = useState({ showTrim: true, showBleed: false, showSafe: true });
   const [zoom, setZoom] = useState(0.8);
+
+  // Measure the preview container so "fit" is a real pixel size. The SVG is
+  // then sized in px (zoom * fit) so zooming in overflows and scrolls instead
+  // of being clamped back to fit by CSS max-width/max-height.
+  const canvasWrapRef = useRef<HTMLDivElement>(null);
+  const [fitSize, setFitSize] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const el = canvasWrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      // Subtract the wrap's own padding so the cover fits inside it.
+      const availW = Math.max(rect.width - 48, 50);
+      const availH = Math.max(rect.height - 48, 50);
+      setFitSize({ width: availW, height: availH });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const [status, setStatus] = useState<Status>(null);
   const [dirty, setDirty] = useState(false);
 
@@ -298,8 +319,13 @@ export default function App() {
               Fit
             </button>
           </div>
-          <div className="preview-canvas-wrap">
-            <CoverPreview project={project} guides={guides} zoom={zoom} />
+          <div className="preview-canvas-wrap" ref={canvasWrapRef}>
+            <CoverPreview
+              project={project}
+              guides={guides}
+              zoom={zoom}
+              fitSize={fitSize}
+            />
           </div>
           <p className="hint" style={{ margin: 0 }}>
             Preview colours are approximate; check exported files before printing.

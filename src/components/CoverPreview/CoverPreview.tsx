@@ -20,11 +20,13 @@ interface CoverPreviewProps {
   project: Project;
   guides: { showTrim: boolean; showBleed: boolean; showSafe: boolean };
   zoom: number;
+  /** Available pixel size of the preview container (fit = 100%). */
+  fitSize: { width: number; height: number } | null;
 }
 
 const PREVIEW_HEIGHT = 640;
 
-export default function CoverPreview({ project, guides, zoom }: CoverPreviewProps) {
+export default function CoverPreview({ project, guides, zoom, fitSize }: CoverPreviewProps) {
   const { document: doc, palette, typography, artwork } = project;
 
   const layout = useMemo(() => resolveLayout(project), [project]);
@@ -123,13 +125,24 @@ export default function CoverPreview({ project, guides, zoom }: CoverPreviewProp
 
   const viewBox = `0 0 ${totalW} ${totalH}`;
 
+  // Size the SVG in pixels: at zoom 1 it fits the container; zoom scales
+  // beyond that and the container scrolls (overflow: auto).
+  const aspect = totalW / totalH;
+  const fitWidth = fitSize ? Math.min(fitSize.width, fitSize.height * aspect) : null;
+  const svgWidth = fitWidth !== null ? fitWidth * zoom : undefined;
+
   return (
     <svg
       viewBox={viewBox}
       className="preview-svg"
       role="img"
       aria-label="Cover preview"
-      style={{ width: `${zoom * 100}%`, height: "auto", display: "block" }}
+      style={{
+        width: svgWidth !== undefined ? `${svgWidth}px` : "100%",
+        maxWidth: "none",
+        height: "auto",
+        display: "block",
+      }}
     >
       {/* Background fills the whole export area (trim + bleed). */}
       <rect x={0} y={0} width={totalW} height={totalH} fill={palette.primary} />
